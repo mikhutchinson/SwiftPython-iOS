@@ -48,6 +48,8 @@ targets:
     postBuildScripts:
       - name: Embed Python standard library
         basedOnDependencyAnalysis: false
+        outputFiles:
+          - '$(TARGET_BUILD_DIR)/$(WRAPPER_NAME)/python/lib'
         script: |
           "$SRCROOT/../Integration/embed.sh"
   Calculation:

@@ -34,8 +34,13 @@ identifier is a compile-time literal. Xcode expands the remaining identifiers.
    For a local package next to your project, use
    `"$SRCROOT/SwiftPython-iOS/Integration/embed.sh"`. Adjust that path for
    your layout. Clear **Based on dependency analysis**. Set **User Script
-   Sandboxing** to No on the app target for this build step. The phase owns
-   the app's python/lib directory and signs the standard library modules.
+   Sandboxing** to No on the app target for this build step. Add
+   `$(TARGET_BUILD_DIR)/$(WRAPPER_NAME)/python/lib` to **Output Files** so
+   Xcode signs the app again after the script changes its resources.
+   The phase owns the app's python/lib directory and signs the standard
+   library modules. When upgrading an existing project, add this output
+   and clean the build folder once. Without the output, automatic bytecode
+   compilation stays disabled on Xcode builds.
 3. For workers, use the included project as a template. Add an ExtensionKit
    extension, link **SwiftPythonWorkerService** there without embedding
    frameworks, and embed the extension in the containing app. Match the
@@ -50,6 +55,98 @@ identifier is a compile-time literal. Xcode expands the remaining identifiers.
    default to the calling process and accept a positive PID subject to OS
    access. They raise OSError when the system cannot supply a record.
    iOS does not provide arbitrary shell subprocesses.
+
+## Worker memory and startup
+
+SwiftPython checks an 8 MiB reserve by default on iOS before Python execution.
+It uses worker reports automatically when choosing between eligible workers.
+Keep using the default pool for a persistent namespace. For independent calls
+whose globals and imports can be thrown away, declare that once on the pool.
+
+```swift
+var config = ProcessPoolConfiguration()
+config.scheduling.allowsDiscardingWorkerState = true
+let pool = try await PythonProcessPool(workers: 2, configuration: config, blasThreads: 1)
+```
+
+This allows a depleted idle worker to be replaced after a successful unpinned
+value call. Keep stateful work on a dedicated worker. Explicit worker calls,
+handles and reservations restrict recycling. One live worker must remain.
+Do not rely on a new interpreter for every job. There is no automatic retry
+of user code. If a single import exceeds the process allowance, adding workers
+cannot split that import. An unexpected exit alone doesn't identify its cause.
+
+**Size the extension inventory.** For N active workers, N identities leave no
+spare. N+1 gives one alternative identity. To arm a standby at full occupancy,
+embed and declare at least N+2 identities. The host needs two free at the time
+it prepares a standby and can yield one to real demand. Other pools and launches
+already in progress can consume those slots. A standby prepares the service
+process. Python still needs to start. Reusing an identity can cost up to
+10.5 seconds of restart delay before launch. Inspect
+`PythonWorkerExtensions.pendingLaunchDeferrals` for the current process.
+Each entry has a bundle identifier, a monotonic `eligibleAt` instant and
+a `workerIndex` that is nil for speculative preparation.
+
+**Compile immutable resources once.** The app's embed phase looks for CPython
+3.13 in PATH, the standard framework installation or Homebrew on Apple silicon.
+It compiles the standard library inside the app before signing. Python source
+stays available. Without a compiler the default mode uses source. For
+reproducible CI, set these Xcode build settings on the app target.
+
+| Setting | Purpose |
+| --- | --- |
+| `SWIFTPYTHON_PYTHON313` | Absolute path to your trusted CPython 3.13 build interpreter |
+| `SWIFTPYTHON_BYTECODE` | `required` fails the build if missing, `auto` uses a compiler if found, `off` skips compilation |
+| `SWIFTPYTHON_BYTECODE_ROOTS` | Optional colon-separated resource directories relative to the app, e.g. `Resources/Python:Packages` |
+
+Copy any extra packages before this phase. Only include immutable Python
+resource trees with no symlinks. An explicit root requires a compiler.
+The compiler regenerates unchecked-hash caches from source for this signed
+bundle. Keep these caches out of writable locations. Clean the app build
+when removing a package or changing its cache policy. Measure startup, peak
+memory and installed size with your own dependency set.
+
+## File-backed Python object arenas
+
+For workloads that retain many small Python objects, you can enable
+file-backed storage for the worker's Python object allocator. This changes
+disk usage and I/O. Evaluate the tradeoff with your data and storage budget.
+Configure each process once before starting Python. For example, use this
+connection handler inside your worker extension.
+
+```swift
+import ExtensionFoundation
+import Foundation
+import SwiftPythonRuntime
+import SwiftPythonWorkerService
+
+private enum WorkerStorage {
+    static let setup = Result<Void, Error> {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PythonArenas", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: directory, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
+        try PythonRuntime.shared.configureFileBackedObjectArenas(
+            directory: directory, maximumBytes: 64 * 1024 * 1024)
+    }
+}
+
+// Use as the extension's configuration.
+var configuration: some AppExtensionConfiguration {
+    ConnectionHandler(onConnection: { connection in
+        guard case .success = WorkerStorage.setup else { return false }
+        return PythonWorkerExtensionService.acceptConnection(connection)
+    })
+}
+```
+
+Use a private, worker-owned directory. Each backing file is unlinked and
+preallocated before use. The example allows up to 64 MiB of live mapped
+storage per process. It does not increase the process memory limit or
+cover large buffers, native allocations or every Python allocation. Allow
+for space used by concurrent workers and handle configuration failures.
+This is independent of placement and recycling.
 
 ## Handle startup errors
 
