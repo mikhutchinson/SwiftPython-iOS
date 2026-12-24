@@ -81,11 +81,19 @@ spare. N+1 gives one alternative identity. To arm a standby at full occupancy,
 embed and declare at least N+2 identities. The host needs two free at the time
 it prepares a standby and can yield one to real demand. Other pools and launches
 already in progress can consume those slots. A standby prepares the service
-process. Python still needs to start. Reusing an identity can cost up to
-10.5 seconds of restart delay before launch. Inspect
-`PythonWorkerExtensions.pendingLaunchDeferrals` for the current process.
-Each entry has a bundle identifier, a monotonic `eligibleAt` instant and
-a `workerIndex` that is nil for speculative preparation.
+process. Python still needs to start.
+
+**Replace a worker.** After the previous process has demonstrably exited,
+an extension can reuse the same identity immediately. Two active workers can
+run on two identities. SwiftPython serializes starts without adding a fixed
+delay between them. Execution resumes only after the new interpreter passes
+runtime validation and the worker completes its handshake. A busy system can
+still delay or refuse a launch. Keep the pool alive across jobs when you need
+to retain Python state. A replacement starts with fresh state.
+
+`PythonWorkerExtensions.pendingLaunchDeferrals` reports SDK restart waits.
+Extension launches do not schedule these waits. An empty snapshot says
+nothing about interpreter readiness or available capacity.
 
 **Compile immutable resources once.** The app's embed phase looks for CPython
 3.13 in PATH, the standard framework installation or Homebrew on Apple silicon.
