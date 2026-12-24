@@ -9,10 +9,12 @@ import ExtensionFoundation
 @preconcurrency import Foundation
 import OSLog
 import Swift
+import SwiftUI
 import Synchronization
 import _Concurrency
 import _StringProcessing
 import _SwiftConcurrencyShims
+import os
 @_hasMissingDesignatedInitializers public actor PythonAsyncioLoop {
   public static let shared: SwiftPythonRuntime.PythonAsyncioLoop
   public var eventLoop: SwiftPythonRuntime.PyObjectRef? {
@@ -1069,6 +1071,15 @@ public struct WorkerLifetimeToken : Swift.Sendable, Swift.Hashable {
     get
   }
 }
+public enum WorkerMemoryPolicy : Swift.Sendable, Swift.Equatable {
+  case automatic
+  case memoryOnly
+  public static func == (a: SwiftPythonRuntime.WorkerMemoryPolicy, b: SwiftPythonRuntime.WorkerMemoryPolicy) -> Swift.Bool
+  public func hash(into hasher: inout Swift.Hasher)
+  public var hashValue: Swift.Int {
+    get
+  }
+}
 public struct ProcessPoolConfiguration : Swift.Sendable, Swift.Equatable {
   public var sendTimeout: Foundation.TimeInterval
   public var receiveTimeout: Foundation.TimeInterval
@@ -1077,6 +1088,7 @@ public struct ProcessPoolConfiguration : Swift.Sendable, Swift.Equatable {
   public var streamKeepaliveInterval: Foundation.TimeInterval
   public var broadcastsResourceSamples: Swift.Bool
   public var scheduling: SwiftPythonRuntime.ProcessPoolSchedulingConfiguration
+  public var memoryPolicy: SwiftPythonRuntime.WorkerMemoryPolicy
   public var minimumWorkerAvailableMemoryBytes: Swift.UInt64?
   public init(sendTimeout: Foundation.TimeInterval = 30, receiveTimeout: Foundation.TimeInterval = 30, healthCheckTimeout: Foundation.TimeInterval = 5, respawnOnTimeout: Swift.Bool = false, streamKeepaliveInterval: Foundation.TimeInterval = 5, broadcastsResourceSamples: Swift.Bool = false)
   public static let `default`: SwiftPythonRuntime.ProcessPoolConfiguration
@@ -2753,6 +2765,27 @@ extension SwiftPythonRuntime.PythonProcessPool {
     }
 }
 public func withProcessPool<T>(workers workerCount: Swift.Int, buffers: SwiftPythonRuntime.ManagedTensorConfiguration = .default, workerExecutablePath: Swift.String? = nil, configuration: SwiftPythonRuntime.ProcessPoolConfiguration = .default, maxRespawns: Swift.Int = RespawnBudget.default.maxTotalRespawns, maxIdenticalErrorRespawns: Swift.Int = RespawnBudget.default.maxIdenticalErrorRespawns, blasThreads: Swift.Int? = nil, _ body: @Sendable (SwiftPythonRuntime.PythonProcessPool) async throws -> T) async throws -> T where T : Swift.Sendable
+@available(iOS 26, *)
+@_Concurrency.MainActor @preconcurrency public struct PythonWorkerInspector : SwiftUICore.View {
+  public struct Sample : Swift.Sendable {
+    public let processID: Swift.Int32
+    public let workerIndex: Swift.Int?
+    public let activeCommands: Swift.Int
+    public let availableBytes: Swift.UInt64
+    public let footprintBytes: Swift.UInt64?
+    public let cpuPercent: Swift.Double?
+    public let mappedObjectBytes: Swift.UInt64
+    public let peakMappedObjectBytes: Swift.UInt64
+    public let allocationFallbacks: Swift.UInt64
+    public let usesHybridStorage: Swift.Bool
+  }
+  @_Concurrency.MainActor @preconcurrency public init(onSample: @escaping @_Concurrency.MainActor @Sendable (SwiftPythonRuntime.PythonWorkerInspector.Sample) -> Swift.Void = { _ in })
+  @_Concurrency.MainActor @preconcurrency public var body: some SwiftUICore.View {
+    get
+  }
+  @available(iOS 26, *)
+  public typealias Body = @_opaqueReturnTypeOf("$s18SwiftPythonRuntime0B15WorkerInspectorV4bodyQrvp", 0) __
+}
 public struct RecoverablePythonProgram : Swift.Sendable, Swift.Equatable {
   public let source: Swift.String
   public init(source: Swift.String)
@@ -4099,6 +4132,7 @@ extension SwiftPythonRuntime.PoolEvent.RespawnReason : Swift.Hashable {}
 extension SwiftPythonRuntime.PoolEvent.MemoryPressureLevel : Swift.Hashable {}
 extension SwiftPythonRuntime.DAGFailurePolicy : Swift.Equatable {}
 extension SwiftPythonRuntime.DAGFailurePolicy : Swift.Hashable {}
+extension SwiftPythonRuntime.WorkerMemoryPolicy : Swift.Hashable {}
 extension SwiftPythonRuntime.WorkloadType : Swift.Equatable {}
 extension SwiftPythonRuntime.WorkloadType : Swift.Hashable {}
 extension SwiftPythonRuntime.ThermalLevel : Swift.Hashable {}
@@ -4137,6 +4171,8 @@ extension SwiftPythonRuntime.ProcessPoolStartupTelemetry.Stage : Swift.Hashable 
 extension SwiftPythonRuntime.ProcessPoolStartupTelemetry.Stage : Swift.RawRepresentable {}
 extension SwiftPythonRuntime.PythonProcessPool.State : Swift.Equatable {}
 extension SwiftPythonRuntime.PythonProcessPool.State : Swift.Hashable {}
+@available(iOS 26, *)
+extension SwiftPythonRuntime.PythonWorkerInspector : Swift.Sendable {}
 extension SwiftPythonRuntime.RecoverableReplayPolicy : Swift.Equatable {}
 extension SwiftPythonRuntime.RecoverableReplayPolicy : Swift.Hashable {}
 extension SwiftPythonRuntime.RecoverableReplayPolicy : Swift.RawRepresentable {}

@@ -106,6 +106,63 @@ bundle. Keep these caches out of writable locations. Clean the app build
 when removing a package or changing its cache policy. Measure startup, peak
 memory and installed size with your own dependency set.
 
+## Object storage in iOS extensions
+
+Preview 4 adds `ProcessPoolConfiguration.memoryPolicy`. New pools use
+`.automatic`. A physical iOS worker with positive headroom below 64 MiB
+at startup keeps up to 4 MiB of live Python object arenas in ordinary
+memory first. Further arenas can use up to 64 MiB of temporary storage per
+worker. Each file is unlinked and preallocated before mapping. SwiftPython
+checks for space to leave 512 MiB free before each mapping. Insufficient
+space, an unavailable directory or the mapping cap can return allocations
+to RAM. Plan for concurrent workers, additional I/O and allocation failures.
+
+**Upgrading from Preview 3** can put Python object contents on local storage.
+Set the policy before creating the pool if this is unsuitable.
+
+```swift
+var config = ProcessPoolConfiguration()
+config.memoryPolicy = .memoryOnly
+let pool = try await PythonProcessPool(workers: 2, configuration: config, blasThreads: 1)
+```
+
+This controls the object allocator only. Large buffers, native libraries,
+Python file operations and the host interpreter are independent. Higher
+headroom, missing readings and the simulator leave normal allocation in
+place. An explicit allocator installed by the extension takes precedence
+over automatic setup. Remove it before requesting memory-only workers.
+A conflicting manual install prevents startup.
+
+## Inspect a worker extension
+
+Apps with a user-facing extension can add a read-only SwiftUI inspector.
+Keep the original connection-only template for a headless worker. In the
+host's extension point definition, add `UserInterface()` after `Name("Worker")`.
+In the extension, import ExtensionKit, SwiftUI, SwiftPythonRuntime and
+SwiftPythonWorkerService and replace the configuration property.
+
+```swift
+var configuration: AppExtensionSceneConfiguration {
+    AppExtensionSceneConfiguration(
+        PrimitiveAppExtensionScene(id: "inspector", content: {
+            PythonWorkerInspector()
+        }, onConnection: { _ in false }),
+        configuration: ConnectionHandler(onConnection: {
+            PythonWorkerExtensionService.acceptConnection($0)
+        }))
+}
+```
+
+Use `EXHostViewController` with the extension identity and scene ID
+`inspector`. This view displays the PID, CPU utilization, footprint,
+headroom, local command activity and file-backed bytes of its own process.
+The optional onSample closure receives these local observations. Keep them
+on device. If the system gives the scene a separate process it has no pool
+worker attached. Confirm identity before associating a sample with a task.
+The view grants no command execution authority. Host controls retain
+responsibility for cancellation and shutdown. A scene may have different
+memory limits. Check real headroom and avoid relying on a fixed allowance.
+
 ## File-backed Python object arenas
 
 For workloads that retain many small Python objects, you can enable
