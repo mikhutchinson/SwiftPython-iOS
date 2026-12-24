@@ -1,0 +1,13 @@
+// swift-tools-version: 6.0
+import PackageDescription
+let package = Package(name: "SwiftPython-iOS", platforms: [.iOS("26.0")],
+    products: [
+        .library(name: "SwiftPythonRuntime", targets: ["SwiftPythonRuntime", "SwiftPythonEngine", "Python"]),
+        .library(name: "SwiftPythonWorkerService", targets: ["SwiftPythonWorkerService", "SwiftPythonRuntime", "SwiftPythonEngine", "Python"])
+    ],
+    targets: [
+        .binaryTarget(name: "SwiftPythonRuntime", path: "SwiftPythonRuntime.xcframework"),
+        .binaryTarget(name: "SwiftPythonEngine", path: "SwiftPythonEngine.xcframework"),
+        .binaryTarget(name: "SwiftPythonWorkerService", path: "SwiftPythonWorkerService.xcframework"),
+        .binaryTarget(name: "Python", path: "Python.xcframework")
+    ])
