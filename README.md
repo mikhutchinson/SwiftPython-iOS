@@ -1,7 +1,7 @@
 # SwiftPython for iOS · Developer Preview
 
 Run Python in a Swift app and move work to an app extension with its own
-interpreter. This local Swift package includes CPython 3.13.18 and its standard
+interpreter. This Swift package includes CPython 3.13.18 and its standard
 library, SwiftPythonRuntime, SwiftPythonWorkerService and a complete Xcode project.
 
 ## Run FirstWorker
@@ -23,11 +23,15 @@ identifier is a compile-time literal. Xcode expands the remaining identifiers.
 
 ## Use it in your app
 
-1. Add the unpacked **SwiftPython-iOS** folder as a local package in Xcode.
+1. In Xcode, add `https://github.com/mikhutchinson/SwiftPython-iOS.git`
+   with **Exact Version** set to the value in [VERSION](VERSION).
+   You can also add the unpacked **SwiftPython-iOS** folder as a local package.
    Set the app deployment target to iOS 26. Link **SwiftPythonRuntime** in
    the app. Xcode embeds the Python and SwiftPythonEngine frameworks.
 2. Add a final Run Script phase to the app, after embedding extensions and
-   frameworks. For a package next to your project, use
+   frameworks. For Xcode's default remote checkout use
+   `"${BUILD_DIR%/Build/Products}/SourcePackages/checkouts/SwiftPython-iOS/Integration/embed.sh"`.
+   For a local package next to your project, use
    `"$SRCROOT/SwiftPython-iOS/Integration/embed.sh"`. Adjust that path for
    your layout. Clear **Based on dependency analysis**. Set **User Script
    Sandboxing** to No on the app target for this build step. The phase owns
@@ -46,6 +50,43 @@ identifier is a compile-time literal. Xcode expands the remaining identifiers.
    default to the calling process and accept a positive PID subject to OS
    access. They raise OSError when the system cannot supply a record.
    iOS does not provide arbitrary shell subprocesses.
+
+## Handle startup errors
+
+For explicit startup, replace `PythonRuntime.shared.initialize()` with
+`try PythonRuntime.shared.initializeIfNeeded()`. The original nonthrowing
+method traps on failure. The actor equivalent is
+`try await PythonRuntimeActor.shared.initializeIfNeeded()`.
+If you use `try await Python.run { … }` directly, it performs the same check
+and throws before running your closure if startup fails.
+
+```swift
+import SwiftPythonRuntime
+
+func startPython() throws {
+    try PythonRuntime.shared.initializeIfNeeded()
+}
+```
+
+On failure, catch the error, display `error.localizedDescription` and keep
+Python features disabled. Correct the configuration and relaunch the app.
+The loaded framework must belong to the containing application.
+
+## Launch the app from XCTest
+
+Xcode can prepend its build products to the simulator framework search path.
+If the app loads Python.framework from DerivedData, startup rejects that image.
+Set both overrides on the application under test **before** calling `launch()`.
+Leave the test runner's own environment intact.
+
+```swift
+let app = XCUIApplication()
+app.launchEnvironment["DYLD_FRAMEWORK_PATH"] = ""
+app.launchEnvironment["__XPC_DYLD_FRAMEWORK_PATH"] = ""
+app.launch()
+```
+
+## License and verification
 
 The SwiftPython [license](LICENSE), [licensing guide](LICENSING.md) and
 [third-party notices](Notices/README.md) accompany the SDK. See VERSION for

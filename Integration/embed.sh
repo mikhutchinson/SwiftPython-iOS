@@ -25,11 +25,13 @@ for src in "$app/python/lib/python3.13/lib-dynload/"*.so; do
     fi
     mkdir -p "$folder"
     plist="$folder/Info.plist"
-    cp "$here/Module.plist" "$plist"
+    # SwiftPM checkouts are read-only. Only the app's copies are mutable.
+    /usr/bin/install -m 0644 "$here/Module.plist" "$plist"
     plutil -replace CFBundleExecutable -string "$name" "$plist"
     plutil -replace CFBundleIdentifier -string "$PRODUCT_BUNDLE_IDENTIFIER.${name//_/-}" "$plist"
     plutil -replace CFBundlePackageType -string FMWK "$plist"
     plutil -replace CFBundleSupportedPlatforms -json "[\"$platform\"]" "$plist"
+    chmod u+w "$src"
     mv -f "$src" "$folder/$name"
     ref="${src%.so}.fwork"
     echo "$dst/$name" > "$ref"
