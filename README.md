@@ -56,6 +56,102 @@ identifier is a compile-time literal. Xcode expands the remaining identifiers.
    access. They raise OSError when the system cannot supply a record.
    iOS does not provide arbitrary shell subprocesses.
 
+## Bundle a signed native Python extension
+
+The runtime checks native packages under the containing app's
+`python/lib/python3.13/site-packages`. A marker under an arbitrary resource
+directory will fail the inventory check even when the framework is signed.
+
+For example, build a module named `samplemath` against this SDK's Python
+framework for the selected platform. Use separate device and simulator
+builds. In a build phase **after** `Integration/embed.sh` and **before** the
+app is signed, install the framework and its two reciprocal text files.
+The embed phase replaces the standard library tree on every build.
+
+| File relative to the app | Content for an arm64 device build |
+| --- | --- |
+| `python/lib/python3.13/site-packages/samplemath.cpython-313-iphoneos.fwork` | `Frameworks/samplemath.framework/samplemath` |
+| `Frameworks/samplemath.framework/samplemath.origin` | `python/lib/python3.13/site-packages/samplemath.cpython-313-iphoneos.fwork` |
+
+Use the runtime's exact extension suffix with `.so` replaced by `.fwork`.
+For the simulator both marker references use `iphonesimulator`. For
+`tools.samplemath`, put the marker under `site-packages/tools/` and use
+`tools.samplemath` as the framework and executable name. Each framework
+needs a matching `CFBundleExecutable`, package type `FMWK` and a unique
+bundle identifier. Keep every component free of symbolic links.
+
+Write the origin before signing the nested framework. Declare the build
+phase's outputs so Xcode signs the containing app last on incremental
+builds too. Keep the files immutable at runtime. If only the host needs the
+module, add the signed site directory to that interpreter's search path only.
+Import discovery is separate from sandbox access. Runtime validation still
+checks the signed inventory before any package command.
+
+## Install pure Python wheels in a worker pool
+
+Choose one dedicated writable directory for each environment. For sharing on
+iOS, grant the app and participating worker targets access to the same App
+Group. Resolve its container in the app and pass a directory inside it.
+The SDK does not select a group or create entitlements. Keep downloaded
+packages separate from the signed Python tree.
+
+```swift
+// pool creation follows PythonWorkerExtensions.configure(extensionPoint:)
+var config = ProcessPoolConfiguration()
+config.packageEnvironment = try PythonPackageEnvironment(directory: environmentURL)
+let pool = try await PythonProcessPool(workers: 2, configuration: config)
+do {
+    let result = try await pool.runPip(
+        ["pip", "install", "--no-index", "--find-links", wheelDirectory.path,
+         "python-dateutil"], worker: 0, timeout: 60)
+    if result.exitCode == 0 {
+        let version: String = try await pool.evalResult(
+            "import dateutil\ndateutil.__version__", worker: 1)
+        print(version)
+    } else {
+        print(result.output)
+    }
+} catch {
+    await pool.shutdown()
+    throw error
+}
+await pool.shutdown()
+```
+
+Pass a tokenized command. Route `pip`, `pip3` and `python -m pip` (also
+`python3 -m pip`) to `runPip`. An app with a Python launcher inside a
+configured worker can call `from swiftpython import packages` and then
+`packages.run(argv)` to use its current streams and receive an integer exit
+code. If you reset `sys.path`, call `packages.activate()` afterward for
+metadata and import discovery. The SDK does not intercept shell strings or
+calls to a separately bundled pip.
+
+The SDK uses the embedded interpreter's pip to resolve and download wheels.
+Use trusted indexes or local wheels. The supported subset includes
+`--version`, `install`, `--quiet`, `--user`, `--upgrade`, `--pre`, `--no-deps`,
+`--no-index`, `--find-links` and `--index-url`. Prefer pinned requirements for
+repeatability. Pure wheels must support this Python version, declare
+`none-any` tags and install into purelib. Native code, source builds,
+startup hooks and non-library payloads require build-time integration.
+The SDK does not generate shell executables. Unknown switches fail explicitly.
+
+Default and `--user` installs share the selected environment's
+`site-packages`. An explicit `--target`, `--prefix` or `--root` uses the
+specified location instead and does not add it to imports. Use a dedicated
+package directory for these destinations too. A successful install stages
+and validates the new set before an atomic directory exchange. A concurrent
+writer may be refused. Allow room for the old tree, new tree and downloads.
+Already imported modules keep Python's normal cache semantics. Replace
+workers before relying on an upgrade. Create a new pool to switch environments.
+
+A Swift task cancellation can withdraw the install before the worker claims
+the final exchange. A stop or lost connection after that point can leave
+the caller without a receipt. Inspect the destination from a fresh worker
+before deciding whether to retry. The SDK never replays an install. The next
+managed install reclaims interrupted staging under its writer lock. For
+explicit destinations the host owns cleanup of abandoned sibling staging
+directories. A worker exit alone does not identify its cause.
+
 ## Worker memory and startup
 
 SwiftPython checks an 8 MiB reserve by default on iOS before Python execution.
@@ -134,8 +230,10 @@ config.memoryPolicy = .memoryOnly
 let pool = try await PythonProcessPool(workers: 2, configuration: config, blasThreads: 1)
 ```
 
-This controls the object allocator only. Large buffers, native libraries,
-Python file operations and the host interpreter are independent. Higher
+In package pools, workers with file-backed arenas also use that same budget
+for eligible large CPython allocations, including compiler scratch space.
+Memory-only workers keep the original allocators. Native libraries, Python
+file operations and the host interpreter remain independent. Higher
 headroom, missing readings and the simulator leave normal allocation in
 place. An explicit allocator installed by the extension takes precedence
 over automatic setup. Remove it before requesting memory-only workers.
@@ -209,7 +307,7 @@ var configuration: some AppExtensionConfiguration {
 Use a private, worker-owned directory. Each backing file is unlinked and
 preallocated before use. The example allows up to 64 MiB of live mapped
 storage per process. It does not increase the process memory limit or
-cover large buffers, native allocations or every Python allocation. Allow
+cover every native or Python allocation. Allow
 for space used by concurrent workers and handle configuration failures.
 This is independent of placement and recycling.
 

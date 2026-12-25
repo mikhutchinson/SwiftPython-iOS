@@ -1087,6 +1087,7 @@ public struct ProcessPoolConfiguration : Swift.Sendable, Swift.Equatable {
   public var respawnOnTimeout: Swift.Bool
   public var streamKeepaliveInterval: Foundation.TimeInterval
   public var broadcastsResourceSamples: Swift.Bool
+  public var packageEnvironment: SwiftPythonRuntime.PythonPackageEnvironment?
   public var scheduling: SwiftPythonRuntime.ProcessPoolSchedulingConfiguration
   public var memoryPolicy: SwiftPythonRuntime.WorkerMemoryPolicy
   public var minimumWorkerAvailableMemoryBytes: Swift.UInt64?
@@ -1711,6 +1712,19 @@ extension SwiftPythonRuntime.PythonProcessPool {
   nonisolated public var telemetrySubscriberCount: Swift.Int {
     get
   }
+}
+public struct PythonPackageEnvironment : Swift.Sendable, Swift.Equatable {
+  public let directory: Foundation.URL
+  public init(directory: Foundation.URL) throws
+  public static func == (a: SwiftPythonRuntime.PythonPackageEnvironment, b: SwiftPythonRuntime.PythonPackageEnvironment) -> Swift.Bool
+}
+public struct PythonPackageCommandResult : Swift.Sendable, Swift.Decodable {
+  public let exitCode: Swift.Int
+  public let output: Swift.String
+  public init(from decoder: any Swift.Decoder) throws
+}
+extension SwiftPythonRuntime.PythonProcessPool {
+  public func runPip(_ arguments: [Swift.String], worker: Swift.Int? = nil, timeout: Foundation.TimeInterval? = nil) async throws -> SwiftPythonRuntime.PythonPackageCommandResult
 }
 extension SwiftPythonRuntime.PythonProcessPool {
   @discardableResult
