@@ -253,6 +253,55 @@ place. An explicit allocator installed by the extension takes precedence
 over automatic setup. Remove it before requesting memory-only workers.
 A conflicting manual install prevents startup.
 
+## Worker capacity and diagnostics
+
+Use one collector per construction attempt. The ordinary initializer still
+works. A collector also works with sidecar workers, which do not draw from
+the Apple identity inventory.
+
+```swift
+let trace = ProcessPoolDiagnostics(capacity: 64)
+do {
+    let pool = try await PythonProcessPool(workers: 2, diagnostics: trace)
+    await pool.shutdown()
+} catch let failure as ProcessPoolCapacityError {
+    // This construction failed. No user command was issued to this pool.
+    print(failure.reason, failure.workerID, failure.requestedWorkers)
+    print(failure.reservedByPool, failure.reservedInInventory, failure.capacity)
+    if failure.cleanupFailed { print("Cleanup still needs attention") }
+} catch {
+    let snapshot = trace.snapshot()
+    print(snapshot.constructionFailure?.failure as Any)
+    print(snapshot.cleanupFailure?.failure as Any)
+}
+```
+
+Apple worker pools in one process share the declared identities. With two
+identities and a live one-worker pool, a second two-worker pool can acquire
+slot 0 and fail at slot 1. Catch `ProcessPoolCapacityError` directly even
+without a collector. Its `noFreeIdentity` reason reports counts at refusal,
+before partial cleanup. An idle, retiring or quarantined owner may still
+hold a reservation. The counts give no guarantee about the next acquisition.
+Size pools together and shut down unneeded pools. A one-worker peer can
+coexist with the first pool when the other identity is available.
+
+Read `trace.snapshot().records` for ordered startup, replacement and failure
+events. The buffer holds 1–256 records and reports how many it dropped.
+The first construction and cleanup failures survive overflow. The collector
+stores categories and numeric identifiers, never command text, paths,
+tracebacks or environment values. A slot can have many lifetimes.
+Correlate Apple launch events by operation ID, including a standby that has
+no slot until adoption. Invalidation can accompany normal retirement.
+Only confirmed exit is evidence of process death. A missing reply alone
+does not identify the cause.
+
+`notSubmitted` describes only the observed refusal or physical attempt.
+A failed replacement says nothing about an earlier command. A lost reply
+after dispatch has an unknown outcome. Check for side effects before
+deciding what to do next. Recovery never replays a submitted user command.
+A launch reservation can be returned immediately when the adapter proves
+it never requested launch. Uncertain launches still require retirement proof.
+
 ## Inspect a worker extension
 
 Apps with a user-facing extension can add a read-only SwiftUI inspector.

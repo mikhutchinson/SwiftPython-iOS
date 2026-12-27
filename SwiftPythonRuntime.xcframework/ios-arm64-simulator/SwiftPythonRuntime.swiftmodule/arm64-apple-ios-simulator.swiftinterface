@@ -1060,6 +1060,88 @@ extension SwiftPythonRuntime.PythonProcessPool {
   public func run<NodeID, Output>(_ dag: SwiftPythonRuntime.ProcessPoolDAG<NodeID, Output>, maxParallelism: Swift.Int? = nil, failurePolicy: SwiftPythonRuntime.DAGFailurePolicy) async throws -> SwiftPythonRuntime.DAGResult<NodeID, Output> where NodeID : Swift.Hashable, NodeID : Swift.Sendable, Output : Swift.Sendable
   public func run<NodeID, Output>(nodes: [SwiftPythonRuntime.ProcessPoolDAG<NodeID, Output>.Node], maxParallelism: Swift.Int? = nil) async throws -> [NodeID : Output] where NodeID : Swift.Hashable, NodeID : Swift.Sendable, Output : Swift.Sendable
 }
+public struct ProcessPoolCapacityError : Swift.Error, Foundation.CustomNSError, Swift.CustomStringConvertible, Swift.Sendable, Swift.Equatable {
+  public enum Reason : Swift.String, Swift.Sendable {
+    case noFreeIdentity
+    public init?(rawValue: Swift.String)
+    public typealias RawValue = Swift.String
+    public var rawValue: Swift.String {
+      get
+    }
+  }
+  public var reason: SwiftPythonRuntime.ProcessPoolCapacityError.Reason {
+    get
+  }
+  public let workerID: Swift.Int
+  public let requestedWorkers: Swift.Int
+  public let capacity: Swift.Int
+  public let reservedByPool: Swift.Int
+  public let reservedInInventory: Swift.Int
+  public var cleanupFailed: Swift.Bool {
+    get
+  }
+  public static var errorDomain: Swift.String {
+    get
+  }
+  public var errorCode: Swift.Int {
+    get
+  }
+  public var description: Swift.String {
+    get
+  }
+  public var errorUserInfo: [Swift.String : Any] {
+    get
+  }
+  public static func == (a: SwiftPythonRuntime.ProcessPoolCapacityError, b: SwiftPythonRuntime.ProcessPoolCapacityError) -> Swift.Bool
+}
+final public class ProcessPoolDiagnostics : @unchecked Swift.Sendable {
+  public enum Stage : Swift.String, Swift.Sendable {
+    case constructing, ready, constructionFailed
+    case waiting, acquiring, discovery, reserved, admissionRefused, launching, launchNotSubmitted
+    case identityReceived, identityValidated, adopted, healthReplied, capabilitiesReceived
+    case configured, connected, startupFailed, acquisitionFailed
+    case interrupted, invalidated, retirementRequested, exitConfirmed, unresolved, cleanupFailed
+    case commandFailed, replacementFailed, replaced
+    public init?(rawValue: Swift.String)
+    public typealias RawValue = Swift.String
+    public var rawValue: Swift.String {
+      get
+    }
+  }
+  public enum Submission : Swift.String, Swift.Sendable {
+    case notSubmitted, outcomeUnknown, replyReceived
+    public init?(rawValue: Swift.String)
+    public typealias RawValue = Swift.String
+    public var rawValue: Swift.String {
+      get
+    }
+  }
+  public struct Record : Swift.Sendable {
+    public let sequence: Swift.UInt64
+    public let elapsed: Swift.Duration
+    public let stage: SwiftPythonRuntime.ProcessPoolDiagnostics.Stage
+    public let workerID: Swift.Int?
+    public let operationID: Foundation.UUID?
+    public let pid: Swift.Int32?
+    public let lifetime: SwiftPythonRuntime.WorkerLifetimeToken?
+    public let failure: SwiftPythonRuntime.ProcessPoolErrorClassification?
+    public let capacity: SwiftPythonRuntime.ProcessPoolCapacityError?
+    public let submission: SwiftPythonRuntime.ProcessPoolDiagnostics.Submission?
+    public let cancelled: Swift.Bool
+    public let xpcErrorCode: Swift.Int?
+  }
+  public struct Snapshot : Swift.Sendable {
+    public let poolID: Foundation.UUID
+    public let records: [SwiftPythonRuntime.ProcessPoolDiagnostics.Record]
+    public let dropped: Swift.UInt64
+    public let constructionFailure: SwiftPythonRuntime.ProcessPoolDiagnostics.Record?
+    public let cleanupFailure: SwiftPythonRuntime.ProcessPoolDiagnostics.Record?
+  }
+  final public let poolID: Foundation.UUID
+  public init(capacity: Swift.Int = 64)
+  final public func snapshot() -> SwiftPythonRuntime.ProcessPoolDiagnostics.Snapshot
+  @objc deinit
+}
 public struct WorkerLifetimeToken : Swift.Sendable, Swift.Hashable {
   public static func == (a: SwiftPythonRuntime.WorkerLifetimeToken, b: SwiftPythonRuntime.WorkerLifetimeToken) -> Swift.Bool
   public func hash(into hasher: inout Swift.Hasher)
@@ -2085,6 +2167,7 @@ extension SwiftPythonRuntime.PythonProcessPool {
   public convenience init(workers workerCount: Swift.Int, buffers: SwiftPythonRuntime.ManagedTensorConfiguration = .default, workerExecutablePath: Swift.String? = nil, configuration: SwiftPythonRuntime.ProcessPoolConfiguration = .default, maxRespawns: Swift.Int = RespawnBudget.default.maxTotalRespawns, maxIdenticalErrorRespawns: Swift.Int = RespawnBudget.default.maxIdenticalErrorRespawns) async throws
   public convenience init(workers workerCount: Swift.Int, buffers: SwiftPythonRuntime.ManagedTensorConfiguration = .default, workerExecutablePath: Swift.String? = nil, configuration: SwiftPythonRuntime.ProcessPoolConfiguration = .default, maxRespawns: Swift.Int = RespawnBudget.default.maxTotalRespawns, maxIdenticalErrorRespawns: Swift.Int = RespawnBudget.default.maxIdenticalErrorRespawns, resourceLimits: SwiftPythonRuntime.WorkerResourceLimits, backpressure: SwiftPythonRuntime.BackpressurePolicy = .unbounded) async throws
   @_disfavoredOverload public convenience init(workers workerCount: Swift.Int, buffers: SwiftPythonRuntime.ManagedTensorConfiguration = .default, workerExecutablePath: Swift.String? = nil, configuration: SwiftPythonRuntime.ProcessPoolConfiguration = .default, maxRespawns: Swift.Int = RespawnBudget.default.maxTotalRespawns, maxIdenticalErrorRespawns: Swift.Int = RespawnBudget.default.maxIdenticalErrorRespawns, blasThreads: Swift.Int? = nil, resourceLimits: SwiftPythonRuntime.WorkerResourceLimits = .default, backpressure: SwiftPythonRuntime.BackpressurePolicy = .unbounded, resourceMonitor monitorCfg: SwiftPythonRuntime.ResourceMonitorConfig = .default) async throws
+  public convenience init(workers workerCount: Swift.Int, diagnostics: SwiftPythonRuntime.ProcessPoolDiagnostics?, buffers: SwiftPythonRuntime.ManagedTensorConfiguration = .default, workerExecutablePath: Swift.String? = nil, configuration: SwiftPythonRuntime.ProcessPoolConfiguration = .default, maxRespawns: Swift.Int = RespawnBudget.default.maxTotalRespawns, maxIdenticalErrorRespawns: Swift.Int = RespawnBudget.default.maxIdenticalErrorRespawns, blasThreads: Swift.Int? = nil, resourceLimits: SwiftPythonRuntime.WorkerResourceLimits = .default, backpressure: SwiftPythonRuntime.BackpressurePolicy = .unbounded, resourceMonitor monitorCfg: SwiftPythonRuntime.ResourceMonitorConfig = .default) async throws
   public static func recommended(for workload: SwiftPythonRuntime.WorkloadType) -> Swift.Int
   @_semantics("defaultActor") nonisolated final public var unownedExecutor: _Concurrency.UnownedSerialExecutor {
     get
@@ -4139,6 +4222,15 @@ extension SwiftPythonRuntime.PoolEvent.RespawnReason : Swift.Hashable {}
 extension SwiftPythonRuntime.PoolEvent.MemoryPressureLevel : Swift.Hashable {}
 extension SwiftPythonRuntime.DAGFailurePolicy : Swift.Equatable {}
 extension SwiftPythonRuntime.DAGFailurePolicy : Swift.Hashable {}
+extension SwiftPythonRuntime.ProcessPoolCapacityError.Reason : Swift.Equatable {}
+extension SwiftPythonRuntime.ProcessPoolCapacityError.Reason : Swift.Hashable {}
+extension SwiftPythonRuntime.ProcessPoolCapacityError.Reason : Swift.RawRepresentable {}
+extension SwiftPythonRuntime.ProcessPoolDiagnostics.Stage : Swift.Equatable {}
+extension SwiftPythonRuntime.ProcessPoolDiagnostics.Stage : Swift.Hashable {}
+extension SwiftPythonRuntime.ProcessPoolDiagnostics.Stage : Swift.RawRepresentable {}
+extension SwiftPythonRuntime.ProcessPoolDiagnostics.Submission : Swift.Equatable {}
+extension SwiftPythonRuntime.ProcessPoolDiagnostics.Submission : Swift.Hashable {}
+extension SwiftPythonRuntime.ProcessPoolDiagnostics.Submission : Swift.RawRepresentable {}
 extension SwiftPythonRuntime.WorkerMemoryPolicy : Swift.Hashable {}
 extension SwiftPythonRuntime.WorkloadType : Swift.Equatable {}
 extension SwiftPythonRuntime.WorkloadType : Swift.Hashable {}
