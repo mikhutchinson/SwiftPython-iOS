@@ -154,6 +154,20 @@ directories. A worker exit alone does not identify its cause.
 
 ## Worker memory and startup
 
+Fresh workers validate the bundled runtime before answering the first probe.
+This includes every replacement. Each bootstrap response has its own budget
+(`ProcessPoolConfiguration.bootstrapTimeout`, 30 seconds by default). Set it
+on the configuration before creating the pool if needed. This is a per-response
+limit, not a deadline for the entire pool. The default `healthCheckTimeout` for
+a running worker remains 5 seconds. Remove any increase made solely to cover
+startup once you have tested the new SDK with your signed bundle.
+
+Each validation pass scans the package directories again, checks for forbidden
+entries and verifies native markers, framework files and reciprocal origins.
+No prior process's inventory is reused. A successful bootstrap is required
+before dispatch. Replacing a worker does not resubmit a command that already
+ran or might have run.
+
 SwiftPython checks an 8 MiB reserve by default on iOS before Python execution.
 It uses worker reports automatically when choosing between eligible workers.
 Keep using the default pool for a persistent namespace. For independent calls

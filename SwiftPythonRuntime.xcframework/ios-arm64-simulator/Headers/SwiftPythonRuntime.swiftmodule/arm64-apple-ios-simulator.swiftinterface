@@ -1,7 +1,7 @@
 // swift-interface-format-version: 1.0
-// swift-compiler-version: Apple Swift version 6.3.3 (swiftlang-6.3.3.1.3 clang-2100.1.1.101)
-// swift-module-flags: -target arm64-apple-ios18.0-simulator -enable-objc-interop -enable-library-evolution -swift-version 6 -O -module-name SwiftPythonRuntime -package-name swiftpython
-// swift-module-flags-ignorable:  -formal-cxx-interoperability-mode=off -interface-compiler-version 6.3.3
+// swift-compiler-version: Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)
+// swift-module-flags: -target arm64-apple-ios26.0-simulator -enable-objc-interop -enable-library-evolution -language-mode 6 -O -enable-experimental-feature DebugDescriptionMacro -module-name SwiftPythonRuntime -package-name swiftpython
+// swift-module-flags-ignorable:  -formal-cxx-interoperability-mode=off -interface-compiler-version 6.4.4
 import CryptoKit
 import Darwin
 import Dispatch
@@ -24,7 +24,6 @@ import os
   public func run<T>(_ coroutine: SwiftPythonRuntime.PyObjectRef) async throws -> T where T : SwiftPythonRuntime.PythonConvertible
   public func runUntilComplete(_ coroutine: SwiftPythonRuntime.PyObjectRef) async throws -> SwiftPythonRuntime.PyObjectRef
   @objc deinit
-  @available(iOS 13.0, tvOS 13.0, watchOS 6.0, macOS 10.15, *)
   @_semantics("defaultActor") nonisolated final public var unownedExecutor: _Concurrency.UnownedSerialExecutor {
     get
   }
@@ -48,7 +47,6 @@ public actor PythonTask {
   public func done() async throws -> Swift.Bool
   public func result<T>() async throws -> T where T : SwiftPythonRuntime.PythonConvertible
   @objc deinit
-  @available(iOS 13.0, tvOS 13.0, watchOS 6.0, macOS 10.15, *)
   @_semantics("defaultActor") nonisolated final public var unownedExecutor: _Concurrency.UnownedSerialExecutor {
     get
   }
@@ -88,7 +86,6 @@ public struct PythonAttributeProxy : Swift.Sendable {
   public func execute(_ operation: @escaping @Sendable () throws -> SwiftPythonRuntime.PyObjectRef) async throws -> SwiftPythonRuntime.PyObjectRef
   public func execute<T>(_ operation: @escaping @Sendable () throws -> SwiftPythonRuntime.PyObjectRef) async throws -> T where T : SwiftPythonRuntime.PythonConvertible
   @objc deinit
-  @available(iOS 13.0, tvOS 13.0, watchOS 6.0, macOS 10.15, *)
   @_semantics("defaultActor") nonisolated final public var unownedExecutor: _Concurrency.UnownedSerialExecutor {
     get
   }
@@ -171,10 +168,10 @@ public struct CancellableStream<Element> : _Concurrency.AsyncSequence, Swift.Sen
   public func makeAsyncIterator() -> SwiftPythonRuntime.CancellableStream<Element>.Iterator
   public struct Iterator : _Concurrency.AsyncIteratorProtocol {
     public mutating func next() async throws -> Element?
-    @available(iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, macOS 15.0, *)
+    @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
     @_implements(_Concurrency.AsyncIteratorProtocol, Failure) public typealias __AsyncIteratorProtocol_Failure = any Swift.Error
   }
-  @available(iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, macOS 15.0, *)
+  @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
   @_implements(_Concurrency.AsyncSequence, Failure) public typealias __AsyncSequence_Failure = any Swift.Error
 }
 public struct DuplexSessionRequirements : Swift.Hashable, Swift.Sendable {
@@ -776,7 +773,6 @@ public struct DuplexInput : Swift.Sendable {
   public func finish() async throws
   public func abort(reason: SwiftPythonRuntime.DuplexMessageAbortReason = .application) async throws
   @objc deinit
-  @available(iOS 13.0, tvOS 13.0, watchOS 6.0, macOS 10.15, *)
   @_semantics("defaultActor") nonisolated final public var unownedExecutor: _Concurrency.UnownedSerialExecutor {
     get
   }
@@ -786,11 +782,11 @@ public struct DuplexOutput : _Concurrency.AsyncSequence, Swift.Sendable {
   public struct AsyncIterator : _Concurrency.AsyncIteratorProtocol {
     public mutating func next() async throws -> SwiftPythonRuntime.DuplexOutputFrame?
     public typealias Element = SwiftPythonRuntime.DuplexOutputFrame
-    @available(iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, macOS 15.0, *)
+    @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
     @_implements(_Concurrency.AsyncIteratorProtocol, Failure) public typealias __AsyncIteratorProtocol_Failure = any Swift.Error
   }
   public func makeAsyncIterator() -> SwiftPythonRuntime.DuplexOutput.AsyncIterator
-  @available(iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, macOS 15.0, *)
+  @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
   @_implements(_Concurrency.AsyncSequence, Failure) public typealias __AsyncSequence_Failure = any Swift.Error
 }
 public struct DuplexEvents : _Concurrency.AsyncSequence, Swift.Sendable {
@@ -798,11 +794,11 @@ public struct DuplexEvents : _Concurrency.AsyncSequence, Swift.Sendable {
   public struct AsyncIterator : _Concurrency.AsyncIteratorProtocol {
     public mutating func next() async throws -> SwiftPythonRuntime.DuplexEvent?
     public typealias Element = SwiftPythonRuntime.DuplexEvent
-    @available(iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, macOS 15.0, *)
+    @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
     @_implements(_Concurrency.AsyncIteratorProtocol, Failure) public typealias __AsyncIteratorProtocol_Failure = any Swift.Error
   }
   public func makeAsyncIterator() -> SwiftPythonRuntime.DuplexEvents.AsyncIterator
-  @available(iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, macOS 15.0, *)
+  @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
   @_implements(_Concurrency.AsyncSequence, Failure) public typealias __AsyncSequence_Failure = any Swift.Error
 }
 @_hasMissingDesignatedInitializers final public class PythonDuplexSession : @unchecked Swift.Sendable {
@@ -1084,6 +1080,7 @@ public struct ProcessPoolConfiguration : Swift.Sendable, Swift.Equatable {
   public var sendTimeout: Foundation.TimeInterval
   public var receiveTimeout: Foundation.TimeInterval
   public var healthCheckTimeout: Foundation.TimeInterval
+  public var bootstrapTimeout: Swift.Double
   public var respawnOnTimeout: Swift.Bool
   public var streamKeepaliveInterval: Foundation.TimeInterval
   public var broadcastsResourceSamples: Swift.Bool
@@ -1396,7 +1393,7 @@ public struct ProcessPoolTelemetryContext : Swift.Sendable, Swift.Equatable {
   public static func == (a: SwiftPythonRuntime.ProcessPoolTelemetryContext, b: SwiftPythonRuntime.ProcessPoolTelemetryContext) -> Swift.Bool
 }
 public enum ProcessPoolTelemetry {
-  public static let $context: _Concurrency.TaskLocal<SwiftPythonRuntime.ProcessPoolTelemetryContext>
+  nonisolated public static let $context: _Concurrency.TaskLocal<SwiftPythonRuntime.ProcessPoolTelemetryContext>
   public static var context: SwiftPythonRuntime.ProcessPoolTelemetryContext {
     get
   }
@@ -2089,7 +2086,6 @@ extension SwiftPythonRuntime.PythonProcessPool {
   public convenience init(workers workerCount: Swift.Int, buffers: SwiftPythonRuntime.ManagedTensorConfiguration = .default, workerExecutablePath: Swift.String? = nil, configuration: SwiftPythonRuntime.ProcessPoolConfiguration = .default, maxRespawns: Swift.Int = RespawnBudget.default.maxTotalRespawns, maxIdenticalErrorRespawns: Swift.Int = RespawnBudget.default.maxIdenticalErrorRespawns, resourceLimits: SwiftPythonRuntime.WorkerResourceLimits, backpressure: SwiftPythonRuntime.BackpressurePolicy = .unbounded) async throws
   @_disfavoredOverload public convenience init(workers workerCount: Swift.Int, buffers: SwiftPythonRuntime.ManagedTensorConfiguration = .default, workerExecutablePath: Swift.String? = nil, configuration: SwiftPythonRuntime.ProcessPoolConfiguration = .default, maxRespawns: Swift.Int = RespawnBudget.default.maxTotalRespawns, maxIdenticalErrorRespawns: Swift.Int = RespawnBudget.default.maxIdenticalErrorRespawns, blasThreads: Swift.Int? = nil, resourceLimits: SwiftPythonRuntime.WorkerResourceLimits = .default, backpressure: SwiftPythonRuntime.BackpressurePolicy = .unbounded, resourceMonitor monitorCfg: SwiftPythonRuntime.ResourceMonitorConfig = .default) async throws
   public static func recommended(for workload: SwiftPythonRuntime.WorkloadType) -> Swift.Int
-  @available(iOS 13.0, tvOS 13.0, watchOS 6.0, macOS 10.15, *)
   @_semantics("defaultActor") nonisolated final public var unownedExecutor: _Concurrency.UnownedSerialExecutor {
     get
   }
@@ -2959,7 +2955,6 @@ internal func remoteKwargsDictionary(from pairs: [SwiftPythonRuntime.RemoteKwarg
   public func stop()
   public func snapshot() -> SwiftPythonRuntime.ResourceSnapshot?
   public func injectForTesting(_ snapshot: SwiftPythonRuntime.ResourceSnapshot, config: SwiftPythonRuntime.ResourceMonitorConfig? = nil) async
-  @available(iOS 13.0, tvOS 13.0, watchOS 6.0, macOS 10.15, *)
   @_semantics("defaultActor") nonisolated final public var unownedExecutor: _Concurrency.UnownedSerialExecutor {
     get
   }
@@ -3186,7 +3181,6 @@ public struct SandboxTenant : Swift.Sendable {
   public func shutdown() async
   public static func cleanupStaleLockFiles(in lockDirectory: Swift.String) throws
   @objc deinit
-  @available(iOS 13.0, tvOS 13.0, watchOS 6.0, macOS 10.15, *)
   @_semantics("defaultActor") nonisolated final public var unownedExecutor: _Concurrency.UnownedSerialExecutor {
     get
   }
@@ -3753,7 +3747,6 @@ public func PyCapsule_SetContext(_ capsule: SwiftPythonRuntime.PyObjectPointer?,
     get
   }
   @objc deinit
-  @available(iOS 13.0, tvOS 13.0, watchOS 6.0, macOS 10.15, *)
   @_semantics("defaultActor") nonisolated final public var unownedExecutor: _Concurrency.UnownedSerialExecutor {
     get
   }
