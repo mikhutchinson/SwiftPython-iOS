@@ -1,4 +1,4 @@
-# SwiftPython for iOS · Developer Preview
+# SwiftPython for iPhone and iPad
 
 Run Python in a Swift app and move work to an app extension with its own
 interpreter. This Swift package includes CPython 3.13.18 and its standard
@@ -22,6 +22,19 @@ Inspect `metal.capabilities()`, `kernel.capabilities()` and `metal.memory()`
 before dispatch. After `job.wait()`, use `job.stats()` for GPU timing where
 available. A binding error identifies the kernel, binding, shape and grid
 when known.
+
+## Worker diagnostics
+
+A failed acquisition can throw `ProcessPoolCapacityError` with reason
+`noFreeIdentity`. Compare `reservedInInventory` with `capacity`. This
+describes the failed acquisition only. Never replay earlier stages of a
+compound operation based on this error.
+
+For a lost command, inspect `ProcessPoolErrorDiagnostic.from(error).workerMemory`.
+When available, the last sample includes the process ID, uptime in nanoseconds
+and physical footprint. On devices, `estimatedLimitBytes` adds that footprint
+to the process headroom at sampling time. The allowance can change. A sample
+cannot establish the cause of termination or whether a command took effect.
 
 ## Run FirstWorker
 
@@ -432,5 +445,5 @@ app.launch()
 
 The SwiftPython [license](LICENSE), [licensing guide](LICENSING.md) and
 [third-party notices](Notices/README.md) accompany the SDK. See VERSION for
-the preview version. To verify the unpacked files before opening the project,
+the SDK version. To verify the unpacked files before opening the project,
 run `shasum -a 256 -c SHA256SUMS` inside this directory.

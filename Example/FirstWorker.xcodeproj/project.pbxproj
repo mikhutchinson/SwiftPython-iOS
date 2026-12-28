@@ -11,6 +11,8 @@
 		68DBCE5BA0118C720C504A2B /* FirstWorker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 346A7D2E9B813D8A31936605 /* FirstWorker.swift */; };
 		849F496D61106A07031D67C0 /* Calculation.appex in Embed ExtensionKit Extensions */ = {isa = PBXBuildFile; fileRef = A32575CB8C190D0D15D98627 /* Calculation.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A22258FA4B9E527FE00E76CD /* SwiftPythonWorkerService in Frameworks */ = {isa = PBXBuildFile; productRef = 327DB36ED2F8B24E67CCDEAA /* SwiftPythonWorkerService */; };
+		AD484797525771673293A70F /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 87B559FD156FA10D7A575627 /* AppIntents.framework */; };
+		B8ED408327F4AD8871B01D85 /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 87B559FD156FA10D7A575627 /* AppIntents.framework */; };
 		D5B124B5627712CF90FA769E /* SwiftPythonRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = CA68EBC9F3B7506C65E4CF4F /* SwiftPythonRuntime */; };
 /* End PBXBuildFile section */
 
@@ -42,6 +44,7 @@
 		346A7D2E9B813D8A31936605 /* FirstWorker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirstWorker.swift; sourceTree = "<group>"; };
 		56D24A0030AC6A22EB0C9492 /* SwiftPython-iOS */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "SwiftPython-iOS"; path = ..; sourceTree = SOURCE_ROOT; };
 		7AD79A65ED657880C3CC7E99 /* Calculation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Calculation.swift; sourceTree = "<group>"; };
+		87B559FD156FA10D7A575627 /* AppIntents.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppIntents.framework; path = System/Library/Frameworks/AppIntents.framework; sourceTree = SDKROOT; };
 		A32575CB8C190D0D15D98627 /* Calculation.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.extensionkit-extension"; includeInIndex = 0; path = Calculation.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		C9236BACABE6C053B96E9BAF /* FirstWorker.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = FirstWorker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -51,6 +54,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AD484797525771673293A70F /* AppIntents.framework in Frameworks */,
 				D5B124B5627712CF90FA769E /* SwiftPythonRuntime in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -59,6 +63,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B8ED408327F4AD8871B01D85 /* AppIntents.framework in Frameworks */,
 				A22258FA4B9E527FE00E76CD /* SwiftPythonWorkerService in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -83,6 +88,14 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		1AE6D69F74E8B55D6EEC54E7 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				87B559FD156FA10D7A575627 /* AppIntents.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		87ABAE2D9F286445C27D0867 /* Packages */ = {
 			isa = PBXGroup;
 			children = (
@@ -105,6 +118,7 @@
 				13287931E9199BDBBA77DBFD /* App */,
 				87ABAE2D9F286445C27D0867 /* Packages */,
 				C9F5D18531F74484193BA44A /* Worker */,
+				1AE6D69F74E8B55D6EEC54E7 /* Frameworks */,
 				19BFE3F6E75DF8F9370EC389 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -311,7 +325,6 @@
 				DEMO_IDENTIFIER = com.swiftpython.demo.firstworker;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
-				EXTRACT_APP_INTENTS_METADATA = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
@@ -374,7 +387,6 @@
 				DEMO_IDENTIFIER = com.swiftpython.demo.firstworker;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
-				EXTRACT_APP_INTENTS_METADATA = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;

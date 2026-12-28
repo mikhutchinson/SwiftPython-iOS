@@ -1100,7 +1100,7 @@ final public class ProcessPoolDiagnostics : @unchecked Swift.Sendable {
     case waiting, acquiring, discovery, reserved, admissionRefused, launching, launchNotSubmitted
     case identityReceived, identityValidated, adopted, healthReplied, capabilitiesReceived
     case configured, connected, startupFailed, acquisitionFailed
-    case interrupted, invalidated, retirementRequested, exitConfirmed, unresolved, cleanupFailed
+    case interrupted, invalidated, retirementRequested, exitConfirmed, unresolved, cleanupFailed, launchExited
     case commandFailed, replacementFailed, replaced
     public init?(rawValue: Swift.String)
     public typealias RawValue = Swift.String
@@ -1177,6 +1177,7 @@ public struct ProcessPoolConfiguration : Swift.Sendable, Swift.Equatable {
 public enum PythonWorkerError : Swift.Error, Swift.Sendable {
   case pythonException(type: Swift.String, message: Swift.String, traceback: Swift.String?, workerID: Swift.Int)
   case workerCrashed(workerID: Swift.Int, exitCode: Swift.Int32)
+  case workerLost(workerID: Swift.Int, memory: SwiftPythonRuntime.WorkerMemorySnapshot)
   case workerUnreachable(workerID: Swift.Int)
   case workerDead(workerID: Swift.Int)
   case workerForciblyRespawned(workerID: Swift.Int)
@@ -1562,6 +1563,12 @@ public struct ProcessPoolErrorDiagnostic : Swift.Sendable, Swift.Equatable {
   public let timeoutSeconds: Swift.Double?
   public let exitCode: Swift.Int32?
   public let noPythonTracebackCaptured: Swift.Bool
+  public var workerMemory: SwiftPythonRuntime.WorkerMemorySnapshot? {
+    get
+  }
+  public var capacity: SwiftPythonRuntime.ProcessPoolCapacityError? {
+    get
+  }
   public init(classification: SwiftPythonRuntime.ProcessPoolErrorClassification, workerID: Swift.Int? = nil, message: Swift.String, pythonException: SwiftPythonRuntime.ProcessPoolPythonException? = nil, timeoutSeconds: Swift.Double? = nil, exitCode: Swift.Int32? = nil, noPythonTracebackCaptured: Swift.Bool = false)
   public static func from(_ error: any Swift.Error) -> SwiftPythonRuntime.ProcessPoolErrorDiagnostic
   public var crashEvidenceExists: Swift.Bool {
@@ -3378,6 +3385,16 @@ public struct StreamOptions : Swift.Sendable {
   public static let `default`: SwiftPythonRuntime.StreamOptions
   public static func longRunning(timeout: Foundation.TimeInterval = 600.0) -> SwiftPythonRuntime.StreamOptions
   public static func pinned(worker workerIndex: Swift.Int) -> SwiftPythonRuntime.StreamOptions
+}
+public struct WorkerMemorySnapshot : Swift.Sendable, Swift.Equatable {
+  public let processID: Swift.Int32
+  public let sampledAtUptimeNanoseconds: Swift.UInt64
+  public let footprintBytes: Swift.UInt64
+  public let processHeadroomBytes: Swift.UInt64?
+  public var estimatedLimitBytes: Swift.UInt64? {
+    get
+  }
+  public static func == (a: SwiftPythonRuntime.WorkerMemorySnapshot, b: SwiftPythonRuntime.WorkerMemorySnapshot) -> Swift.Bool
 }
 final public class StreamingCallbackIterator : @unchecked Swift.Sendable {
   public static let defaultBufferCapacity: Swift.Int

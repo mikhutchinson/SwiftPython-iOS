@@ -13,7 +13,6 @@ settings:
     GENERATE_INFOPLIST_FILE: YES
     CURRENT_PROJECT_VERSION: '1'
     MARKETING_VERSION: '1.0'
-    EXTRACT_APP_INTENTS_METADATA: NO
     DEMO_IDENTIFIER: com.swiftpython.demo.firstworker
 targets:
   FirstWorker:
@@ -21,6 +20,7 @@ targets:
     platform: iOS
     sources: [App]
     dependencies:
+      - sdk: AppIntents.framework
       - package: SwiftPython
         product: SwiftPythonRuntime
       - target: Calculation
@@ -57,6 +57,7 @@ targets:
     platform: iOS
     sources: [Worker]
     dependencies:
+      - sdk: AppIntents.framework
       - package: SwiftPython
         product: SwiftPythonWorkerService
         embed: false
