@@ -2,7 +2,17 @@
 
 Run Python in a Swift app and move work to an app extension with its own
 interpreter. This Swift package includes CPython 3.13.18 and its standard
-library, SwiftPythonRuntime, SwiftPythonWorkerService and a complete Xcode project.
+library, SwiftPythonRuntime, SwiftPythonWorkerService, SwiftPythonMetalInterop
+and a complete Xcode project.
+
+For worker GPU compute, link SwiftPythonMetalInterop in the app. The
+extension needs only SwiftPythonWorkerService. The foreground app owns
+the Metal queue and explicitly grants access per result call. Allow source
+compilation only for trusted code. For cooperating workers, pass
+`transfer: .mapped(capacity: 20 << 20)` to `makeScope` and use
+`metal.empty` with `buffer.view(writable=True)` or `buffer.view()` in
+Python. Release views and slices before submitting the buffer for GPU use.
+Mapped grants require shared storage. The default transfer mode copies.
 
 ## Run FirstWorker
 
