@@ -1,6 +1,6 @@
 // swift-interface-format-version: 1.0
 // swift-compiler-version: Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)
-// swift-module-flags: -target arm64-apple-ios26.0 -enable-objc-interop -enable-library-evolution -language-mode 6 -O -enable-experimental-feature DebugDescriptionMacro -module-name SwiftPythonMetalInterop -package-name mobile_source
+// swift-module-flags: -target arm64-apple-ios26.0 -enable-objc-interop -enable-library-evolution -language-mode 6 -O -enable-experimental-feature DebugDescriptionMacro -module-name SwiftPythonMetalInterop -package-name source
 // swift-module-flags-ignorable:  -formal-cxx-interoperability-mode=off -interface-compiler-version 6.4.4
 import Darwin
 import Foundation
@@ -36,6 +36,9 @@ public struct MetalBufferBinding : Swift.Hashable, Swift.Sendable, Swift.Codable
   public static func read(_ type: SwiftPythonMetalInterop.MetalScalar) -> SwiftPythonMetalInterop.MetalBufferBinding
   public static func write(_ type: SwiftPythonMetalInterop.MetalScalar) -> SwiftPythonMetalInterop.MetalBufferBinding
   public static func readWrite(_ type: SwiftPythonMetalInterop.MetalScalar) -> SwiftPythonMetalInterop.MetalBufferBinding
+  public static func read(_ type: SwiftPythonMetalInterop.MetalScalar, shape: [Swift.Int]) -> SwiftPythonMetalInterop.MetalBufferBinding
+  public static func write(_ type: SwiftPythonMetalInterop.MetalScalar, shape: [Swift.Int]) -> SwiftPythonMetalInterop.MetalBufferBinding
+  public static func readWrite(_ type: SwiftPythonMetalInterop.MetalScalar, shape: [Swift.Int]) -> SwiftPythonMetalInterop.MetalBufferBinding
   public static func == (a: SwiftPythonMetalInterop.MetalBufferBinding, b: SwiftPythonMetalInterop.MetalBufferBinding) -> Swift.Bool
   public func encode(to encoder: any Swift.Encoder) throws
   public func hash(into hasher: inout Swift.Hasher)
@@ -94,6 +97,24 @@ final public class MetalComputeService : @unchecked Swift.Sendable {
   @objc deinit
 }
 public struct MetalComputeSnapshot : Swift.Sendable {
+  public var workerFootprintBytes: Swift.UInt64? {
+    get
+  }
+  public var workerHeadroomBytes: Swift.UInt64? {
+    get
+  }
+  public var workerHeadroomIsProcessLocal: Swift.Bool? {
+    get
+  }
+  public var workerSampleUptimeNanoseconds: Swift.UInt64? {
+    get
+  }
+  public var workerFailure: SwiftPythonRuntime.ProcessPoolErrorClassification? {
+    get
+  }
+  public var workerExitCode: Swift.Int32? {
+    get
+  }
   public var compilations: Swift.Int {
     get
   }

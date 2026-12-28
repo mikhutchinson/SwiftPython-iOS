@@ -14,6 +14,15 @@ compilation only for trusted code. For cooperating workers, pass
 Python. Release views and slices before submitting the buffer for GPU use.
 Mapped grants require shared storage. The default transfer mode copies.
 
+For trusted source, a grid of 2,048 threads can use a 208,364-element
+buffer directly. Each ordinary binding needs at least one scalar per thread.
+Use an explicit binding such as `metal.read("float32", shape=(2,))` for
+a fixed-size lookup table and keep the shader's indices within that shape.
+Inspect `metal.capabilities()`, `kernel.capabilities()` and `metal.memory()`
+before dispatch. After `job.wait()`, use `job.stats()` for GPU timing where
+available. A binding error identifies the kernel, binding, shape and grid
+when known.
+
 ## Run FirstWorker
 
 Use Xcode with the iOS 26 SDK on Apple silicon. Keep the unzipped folder
