@@ -1,9 +1,9 @@
 # SwiftPython for iPhone and iPad
 
 Run Python in a Swift app and move work to an app extension with its own
-interpreter. This Swift package includes CPython 3.13.18 and its standard
-library, SwiftPythonRuntime, SwiftPythonWorkerService, SwiftPythonMetalInterop
-and a complete Xcode project.
+interpreter. This local Swift package includes CPython 3.13.18 and its standard
+library, SwiftPythonRuntime, SwiftPythonWorkerService, SwiftPythonMetalInterop,
+SwiftPythonNativeInterop and a complete Xcode project.
 
 For worker GPU compute, link SwiftPythonMetalInterop in the app. The
 extension needs only SwiftPythonWorkerService. The foreground app owns
@@ -35,6 +35,118 @@ When available, the last sample includes the process ID, uptime in nanoseconds
 and physical footprint. On devices, `estimatedLimitBytes` adds that footprint
 to the process headroom at sampling time. The allowance can change. A sample
 cannot establish the cause of termination or whether a command took effect.
+
+### Command outcomes
+
+For ordinary eval, invoke and method calls, a failed recovery now throws
+`ProcessPoolCommandFailure` with the original `commandError` and a separate
+`recoveryError`. A capacity refusal in `recoveryError` describes the
+replacement. It never means the first call is safe to repeat. Inspect
+`ProcessPoolErrorDiagnostic.from(error).commandState` on the caught error.
+The original classification and memory sample remain available.
+
+To get the same typed transport error when recovery succeeds, enable
+`configuration.scheduling.reportsCommandFailures` before creating a pool.
+The default preserves the earlier direct worker error in that case.
+This setting does not change callback, stream, cancellation or explicit
+forced replacement errors.
+
+```swift
+var configuration = ProcessPoolConfiguration()
+configuration.scheduling.reportsCommandFailures = true
+let pool = try await PythonProcessPool(workers: 1, configuration: configuration)
+do {
+    let value: Int = try await pool.evalResult("6 * 7")
+    print(value)
+} catch {
+    let report = ProcessPoolErrorDiagnostic.from(error)
+    switch report.commandState {
+    case .notSubmitted: print("Refused before dispatch")
+    case .started: print("Worker started the command. Result unknown.")
+    case .unconfirmed: print("Execution uncertain")
+    case .replyReceived: print("Reply received")
+    case nil: print("No command evidence")
+    }
+    print(report.recoveryCapacity as Any)
+}
+await pool.shutdown()
+```
+
+A start receipt means the worker entered execution after admission. It
+cannot establish whether a particular write completed. An older worker
+without receipts can leave execution unconfirmed. Resolve uncertain effects
+from application state. Never replay on a missing reply or on a missing
+receipt. A non-submission finding applies only to that single attempt.
+
+## Optional networking and Bluetooth
+
+Link SwiftPythonNativeInterop in the containing app. Keep SwiftPythonWorkerService
+in the extension. This example observes a path without initializing a radio.
+
+```swift
+import SwiftPythonRuntime
+import SwiftPythonNativeInterop
+
+func pathStatus(_ pool: PythonProcessPool) async throws -> String {
+    let broker = AppleNativeIOBroker(allowing: [.path])
+    let grant = try NativeIOScope(broker: broker, allowing: [.path])
+    return try await pool.evalResult("""
+        import asyncio
+        from swiftpython import network
+        asyncio.run(network.connectivity())['status']
+        """, nativeIO: grant, timeout: 15)
+}
+```
+
+Each grant lasts one result call. Use a fresh grant for the next call. Only
+grant trusted code access to the necessary operations. Ordinary Python sockets
+keep the sandbox of the process running Python. A path status describes
+routing and cannot prove authorization or Internet connectivity.
+
+The matched worker must declare native.io.v2. Listeners bind to 127.0.0.1 by
+default. A broader bind needs an explicit numeric host and allowLANListeners
+on the broker. Restrict destinations and accepted peers in the app. Use the
+scope's lifetime, byteBudget and action policy to narrow each grant.
+
+For a continuous producer keep a NativeIOService in the app. Use its
+attachment(after:) as the broker for one fresh scope and use network.attach
+or bluetooth.attach in Python. Keep the last consumed sequence in the app.
+Handle eventGap explicitly. Never replay a write after a lost worker reply.
+Call await service.shutdown() when the app is done with the producer.
+
+### Opt in to service recovery
+
+Look for `NativeIOListenerRecovery.supportedCapabilities` in Swift. In a
+granted worker check `network.capabilities().get("listener_recovery")`
+for host support, eligible grants, enabled state and activation number.
+The default is off. Python cannot enable it. Older hosts omit this field.
+
+For unattended worker replacement use `NativeIOSupervisor` with an explicit
+recovery handler. A listener can also use the optional `listenerRecovery:`
+argument with a private record URL, app-approved service revision UUID and
+finite lifetime. Choose `.create` once. Call `pauseForBackground()` when
+the last scene goes into the background. Await the old run, recheck policy
+and use `.resume` on a fresh supervisor at foreground entry or app launch.
+Use a fixed port or announce the new port. Clients must reconnect.
+Checkpoint each completed exchange. Reconcile uncertain effects independently.
+
+For Bluetooth choose a stable `NativeBluetoothRestoration` identifier per
+app-owned manager and supply it through `NativeBluetoothPolicy`. Recreate
+the approved service early in the app delegate, using `.restoreOnly` on a
+system restoration launch. Receive native events with `NativeIOService`'s
+`onEvent` even when a Python worker is unavailable. Eligibility depends
+on the app's declared background mode and a pending Bluetooth event.
+
+For local network access configure NSLocalNetworkUsageDescription and list
+specific Bonjour types in NSBonjourServices in the app. Multicast and UDP
+broadcast need the Apple-approved com.apple.developer.networking.multicast
+entitlement and an explicit multicastEntitled declaration on the broker.
+For BLE set NSBluetoothAlwaysUsageDescription in the app. Use
+`await bluetooth.authorization()` with the authorization grant. The broker
+refuses to initiate a Bluetooth prompt unless allowBluetoothPrompt is true.
+Exercise permission flows on physical devices. Background operation depends
+on app lifecycle and applicable bluetooth-central or bluetooth-peripheral
+background modes. A worker grant does not extend app execution time.
 
 ## Run FirstWorker
 
@@ -440,6 +552,34 @@ app.launchEnvironment["DYLD_FRAMEWORK_PATH"] = ""
 app.launchEnvironment["__XPC_DYLD_FRAMEWORK_PATH"] = ""
 app.launch()
 ```
+
+## Generate a worker inventory
+
+From the directory containing the extracted SwiftPython-iOS folder, choose
+an unused host identifier belonging to your team. Generate into a new sibling
+directory. This leaves the signed SDK inputs intact.
+
+```bash
+python3 SwiftPython-iOS/Integration/workers.py MyWorkers --workers 6 --host com.example.MyWorkers
+(cd MyWorkers && xcodegen generate)
+```
+
+Add `--group group.com.example.MyWorkers` only for an App Group already
+provisioned for the app and each extension. Sign every target with your team.
+The tool creates Xcode targets, bundle identifiers, entitlement input when
+requested, and the ordered inventory. Register and provision the identifiers
+separately. It makes no portal changes.
+
+The example still starts a single worker. Select the number of active workers
+in `PythonProcessPool(workers:)`. Four active workers with six identities
+leave two identities for standby or other pools. Benchmark launch and memory
+on your devices. Thermal pressure can serialize compute even with several
+live processes. Use `pool.resourceSnapshot()` and a fresh
+`ProcessPoolDiagnostics` for each construction attempt.
+
+The installed `swiftpython` package and its embedded modules support
+`importlib.util.find_spec`. A descriptor proves discovery only. Check the
+declared capability and grant before requesting a native operation.
 
 ## License and verification
 

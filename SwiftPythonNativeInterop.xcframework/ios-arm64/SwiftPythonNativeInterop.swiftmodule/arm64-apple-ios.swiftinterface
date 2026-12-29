@@ -1,0 +1,290 @@
+// swift-interface-format-version: 1.0
+// swift-compiler-version: Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)
+// swift-module-flags: -target arm64-apple-ios26.0 -enable-objc-interop -enable-library-evolution -language-mode 6 -O -enable-experimental-feature DebugDescriptionMacro -module-name SwiftPythonNativeInterop -package-name integrated
+// swift-module-flags-ignorable:  -formal-cxx-interoperability-mode=off -interface-compiler-version 6.4.4
+import CoreBluetooth
+import Darwin
+import Foundation
+import Network
+import Security
+import Swift
+import SwiftPythonRuntime
+import _Concurrency
+import _StringProcessing
+import _SwiftConcurrencyShims
+import dnssd
+public struct NativeBluetoothPolicy : Swift.Sendable {
+  public init(allowL2CAP: Swift.Bool = false, restoration: SwiftPythonNativeInterop.NativeBluetoothRestoration? = nil, allowCentral: @escaping @Sendable (Foundation.UUID) -> Swift.Bool = { _ in true })
+}
+public struct AppleNativeIOBroker : SwiftPythonNativeInterop.NativeIOBroker {
+  public let capabilities: Swift.Set<SwiftPythonNativeInterop.NativeIOCapability>
+  public init(allowing capabilities: Swift.Set<SwiftPythonNativeInterop.NativeIOCapability>, network: SwiftPythonNativeInterop.NativeNetworkPolicy = .init(), bluetooth: SwiftPythonNativeInterop.NativeBluetoothPolicy = .init(), allowLANListeners: Swift.Bool = false, allowBluetoothPrompt: Swift.Bool = false, multicastEntitled: Swift.Bool = false, authorize: @escaping @Sendable (SwiftPythonNativeInterop.NativeIORequest) -> Swift.Bool = { _ in true })
+  public func makeResource(for request: SwiftPythonNativeInterop.NativeIORequest, channel: SwiftPythonNativeInterop.NativeIOChannel) throws -> any SwiftPythonNativeInterop.NativeIOResource
+}
+public struct NativeBluetoothRestoration : Swift.Sendable {
+  public enum Mode : Swift.Sendable {
+    case start, restoreOnly
+    public static func == (a: SwiftPythonNativeInterop.NativeBluetoothRestoration.Mode, b: SwiftPythonNativeInterop.NativeBluetoothRestoration.Mode) -> Swift.Bool
+    public func hash(into hasher: inout Swift.Hasher)
+    public var hashValue: Swift.Int {
+      get
+    }
+  }
+  public let identifier: Swift.String
+  public let mode: SwiftPythonNativeInterop.NativeBluetoothRestoration.Mode
+  public init(identifier: Swift.String, mode: SwiftPythonNativeInterop.NativeBluetoothRestoration.Mode)
+}
+public enum NativeIOCapability : Swift.String, Swift.Codable, Swift.CaseIterable, Swift.Sendable {
+  case interfaces, path, browse, resolve, register
+  case addresses, tls, ws, wss, quic
+  case tcp, udp, listenTCP, listenUDP, multicast, broadcast
+  case authorization, bluetoothState, scan, connectBLE, advertise
+  public init?(rawValue: Swift.String)
+  public typealias AllCases = [SwiftPythonNativeInterop.NativeIOCapability]
+  public typealias RawValue = Swift.String
+  nonisolated public static var allCases: [SwiftPythonNativeInterop.NativeIOCapability] {
+    get
+  }
+  public var rawValue: Swift.String {
+    get
+  }
+}
+public struct NativeIORequest : Swift.Decodable, Swift.Sendable {
+  public enum Action : Swift.String, Swift.Decodable, Swift.Sendable {
+    case capabilities, open, next, checkpoint, claim, abandon, close, stats, send, finishWrite, receive, services, characteristics
+    case read, write, subscribe, unsubscribe, notify, disconnect
+    case rssi, descriptors, readDescriptor, writeDescriptor, openChannel, channelSend
+    public init?(rawValue: Swift.String)
+    public typealias RawValue = Swift.String
+    public var rawValue: Swift.String {
+      get
+    }
+  }
+  public let action: SwiftPythonNativeInterop.NativeIORequest.Action
+  public let capability: SwiftPythonNativeInterop.NativeIOCapability?
+  public let id: Foundation.UUID?
+  public let ticket: Foundation.UUID?
+  public let sequence: Swift.UInt64?
+  public enum Selection : Swift.String, Swift.Decodable, Swift.Sendable {
+    case state, accepted
+    public init?(rawValue: Swift.String)
+    public typealias RawValue = Swift.String
+    public var rawValue: Swift.String {
+      get
+    }
+  }
+  public let selection: SwiftPythonNativeInterop.NativeIORequest.Selection?
+  public let attach: Swift.Bool?
+  public let host: Swift.String?
+  public let route: SwiftPythonNativeInterop.NativeNetworkPolicy.Route?
+  public let expensive: Swift.Bool?
+  public let constrained: Swift.Bool?
+  public let alpn: Swift.String?
+  public let path: Swift.String?
+  public let query: Swift.String?
+  public let text: Swift.Bool?
+  public let port: Swift.UInt16?
+  public let name: Swift.String?
+  public let type: Swift.String?
+  public let domain: Swift.String?
+  public let interface: Swift.UInt32?
+  public let filters: [Swift.String]?
+  public let device: Foundation.UUID?
+  public let service: Swift.String?
+  public let characteristic: Swift.String?
+  public let response: Swift.Bool?
+  public let maximum: Swift.Int?
+  public let duplicates: Swift.Bool?
+  public let serviceIndex: Swift.Int?
+  public let characteristicIndex: Swift.Int?
+  public let descriptor: Swift.String?
+  public let central: Foundation.UUID?
+  public let psm: Swift.UInt16?
+  public let publishChannel: Swift.Bool?
+  public struct Attribute : Swift.Decodable, Swift.Sendable {
+    public let service: Swift.String
+    public let characteristic: Swift.String
+    public let length: Swift.Int
+    public let read: Swift.Bool
+    public let write: Swift.Bool
+    public let notify: Swift.Bool
+    public init(from decoder: any Swift.Decoder) throws
+  }
+  public let attributes: [SwiftPythonNativeInterop.NativeIORequest.Attribute]?
+  public var data: Foundation.Data {
+    get
+  }
+  public static func open(_ capability: SwiftPythonNativeInterop.NativeIOCapability, options: [Swift.String : Any] = [:], data: Foundation.Data = Data()) throws -> SwiftPythonNativeInterop.NativeIORequest
+  public init(from decoder: any Swift.Decoder) throws
+}
+public struct NativeIOError : Swift.Error, Swift.Sendable {
+  public let reason: Swift.String
+  public let message: Swift.String
+  public let domain: Swift.String?
+  public let code: Swift.Int?
+  public init(_ reason: Swift.String, message: Swift.String = "", domain: Swift.String? = nil, code: Swift.Int? = nil)
+  public init(native error: any Swift.Error)
+}
+public struct NativeIOReply : Swift.Sendable {
+  public var event: Swift.String? {
+    get
+  }
+  public var sequence: Swift.UInt64? {
+    get
+  }
+  public var fields: [Swift.String : Any] {
+    get
+  }
+  public var data: Foundation.Data? {
+    get
+  }
+  public init(_ fields: [Swift.String : Any] = [:], data: Foundation.Data? = nil)
+  public init(error: SwiftPythonNativeInterop.NativeIOError)
+}
+public typealias NativeIOCompletion = @Sendable (SwiftPythonNativeInterop.NativeIOReply) -> Swift.Void
+public protocol NativeIOBroker : Swift.Sendable {
+  var capabilities: Swift.Set<SwiftPythonNativeInterop.NativeIOCapability> { get }
+  func makeResource(for request: SwiftPythonNativeInterop.NativeIORequest, channel: SwiftPythonNativeInterop.NativeIOChannel) throws -> any SwiftPythonNativeInterop.NativeIOResource
+}
+public protocol NativeIOResource : AnyObject {
+  func start() throws
+  func perform(_ request: SwiftPythonNativeInterop.NativeIORequest, reply: @escaping SwiftPythonNativeInterop.NativeIOCompletion) throws
+  func close()
+}
+extension SwiftPythonNativeInterop.NativeIOResource {
+  public func perform(_ request: SwiftPythonNativeInterop.NativeIORequest, reply: @escaping SwiftPythonNativeInterop.NativeIOCompletion) throws
+}
+@_hasMissingDesignatedInitializers final public class NativeIOChannel : @unchecked Swift.Sendable {
+  final public let queue: Dispatch.DispatchQueue
+  final public let id: Foundation.UUID
+  final public func emit(_ event: SwiftPythonNativeInterop.NativeIOReply)
+  final public func fail(_ error: SwiftPythonNativeInterop.NativeIOError)
+  final public func accept(_ make: (SwiftPythonNativeInterop.NativeIOChannel) throws -> any SwiftPythonNativeInterop.NativeIOResource) throws
+  @objc deinit
+}
+public struct NativeIOListenerRecovery : Swift.Sendable {
+  public static let supportedCapabilities: Swift.Set<SwiftPythonNativeInterop.NativeIOCapability>
+  public enum Mode : Swift.Sendable {
+    case create, resume
+    public static func == (a: SwiftPythonNativeInterop.NativeIOListenerRecovery.Mode, b: SwiftPythonNativeInterop.NativeIOListenerRecovery.Mode) -> Swift.Bool
+    public func hash(into hasher: inout Swift.Hasher)
+    public var hashValue: Swift.Int {
+      get
+    }
+  }
+  public init(file: Foundation.URL, serviceID: Foundation.UUID, mode: SwiftPythonNativeInterop.NativeIOListenerRecovery.Mode, maximumActivations: Swift.Int = 32)
+}
+final public class NativeIOScope : @unchecked Swift.Sendable {
+  public init(broker: any SwiftPythonNativeInterop.NativeIOBroker, allowing capabilities: Swift.Set<SwiftPythonNativeInterop.NativeIOCapability>, byteBudget: Swift.Int = .max, lifetime: Foundation.TimeInterval? = nil, authorize: @escaping @Sendable (SwiftPythonNativeInterop.NativeIOCapability, SwiftPythonNativeInterop.NativeIORequest) -> Swift.Bool = { _, _ in true }) throws
+  final public func revoke(resource id: Foundation.UUID)
+  final public func resourceIDs() async -> Swift.Set<Foundation.UUID>
+  final public func cancel()
+  @objc deinit
+}
+@_hasMissingDesignatedInitializers final public class NativeIOService : @unchecked Swift.Sendable {
+  public struct Snapshot : Swift.Sendable {
+    public let sequence: Swift.UInt64
+    public let oldest: Swift.UInt64?
+    public let retainedBytes: Swift.Int
+    public let subscribers: Swift.Int
+    public let pending: Swift.Int
+    public let terminal: SwiftPythonNativeInterop.NativeIOError?
+    public let uncertain: Swift.Set<Foundation.UUID>
+  }
+  convenience public init(broker: any SwiftPythonNativeInterop.NativeIOBroker, request: SwiftPythonNativeInterop.NativeIORequest, retaining events: Swift.Int = 32, onEvent: SwiftPythonNativeInterop.NativeIOCompletion? = nil) async throws
+  final public func snapshot() async -> SwiftPythonNativeInterop.NativeIOService.Snapshot
+  final public func attachment(after: Swift.UInt64? = nil, authorizing: (@Sendable (SwiftPythonNativeInterop.NativeIORequest) -> Swift.Bool)? = nil) -> SwiftPythonNativeInterop.NativeIOAttachment
+  final public func acknowledge(_ token: Foundation.UUID) async throws
+  final public func shutdown() async
+  @objc deinit
+}
+@_hasMissingDesignatedInitializers final public class NativeIOAttachment : SwiftPythonNativeInterop.NativeIOBroker, @unchecked Swift.Sendable {
+  final public var capabilities: Swift.Set<SwiftPythonNativeInterop.NativeIOCapability> {
+    get
+  }
+  final public func makeResource(for request: SwiftPythonNativeInterop.NativeIORequest, channel: SwiftPythonNativeInterop.NativeIOChannel) throws -> any SwiftPythonNativeInterop.NativeIOResource
+  @objc deinit
+}
+final public class NativeIOSupervisor : Swift.Sendable {
+  public struct Policy : Swift.Sendable {
+    public let maximumRestarts: Swift.Int
+    public let restartDelay: Foundation.TimeInterval
+    public let connectionLimit: Swift.Int
+    public let pendingTimeout: Foundation.TimeInterval
+    public let byteBudget: Swift.Int
+    public let lifetime: Foundation.TimeInterval?
+    public let retaining: Swift.Int
+    public init(maximumRestarts: Swift.Int = 2, restartDelay: Foundation.TimeInterval = 0.25, connectionLimit: Swift.Int = 8, pendingTimeout: Foundation.TimeInterval = 30, byteBudget: Swift.Int = .max, lifetime: Foundation.TimeInterval? = nil, retaining: Swift.Int = 32)
+  }
+  public enum Phase : Swift.String, Swift.Sendable {
+    case idle, starting, attached, detached, recovering, paused, completed, failed, revoked, expired, cancelled
+    public init?(rawValue: Swift.String)
+    public typealias RawValue = Swift.String
+    public var rawValue: Swift.String {
+      get
+    }
+  }
+  public struct Snapshot : Swift.Sendable {
+    public let phase: SwiftPythonNativeInterop.NativeIOSupervisor.Phase
+    public let activation: Swift.Int
+    public let listenerPort: Swift.UInt16?
+    public let restarts: Swift.Int
+    public let checkpoint: Swift.UInt64
+    public let remainingBytes: Swift.Int
+    public let liveConnections: Swift.Int
+    public let waitingConnections: Swift.Int
+    public let peakWaiting: Swift.Int
+    public let admitted: Swift.Int
+    public let refused: Swift.Int
+    public let expired: Swift.Int
+    public let failedConnections: Swift.Int
+    public let unconfirmed: Swift.Bool
+    public let terminal: SwiftPythonNativeInterop.NativeIOError?
+  }
+  public struct Recovery : Swift.Sendable {
+    public let number: Swift.Int
+    public let checkpoint: Swift.UInt64
+    public let cause: SwiftPythonRuntime.PythonWorkerError
+  }
+  public init(broker: any SwiftPythonNativeInterop.NativeIOBroker, request: SwiftPythonNativeInterop.NativeIORequest, policy: SwiftPythonNativeInterop.NativeIOSupervisor.Policy = .init(), listenerRecovery: SwiftPythonNativeInterop.NativeIOListenerRecovery? = nil, authorizing: (@Sendable (SwiftPythonNativeInterop.NativeIORequest) -> Swift.Bool)? = nil) async throws
+  final public func snapshot() async -> SwiftPythonNativeInterop.NativeIOSupervisor.Snapshot
+  final public func shutdown() async
+  final public func pauseForBackground() async throws
+  final public func run<T>(in pool: SwiftPythonRuntime.PythonProcessPool, worker: Swift.Int = 0, timeout: Foundation.TimeInterval? = nil, start: Swift.String, recover: @Sendable (SwiftPythonNativeInterop.NativeIOSupervisor.Recovery) throws -> Swift.String) async throws -> T where T : SwiftPythonRuntime.PythonConvertible
+  @objc deinit
+}
+public struct NativeNetworkPolicy : Swift.Sendable {
+  public enum Route : Swift.String, Swift.Sendable, Swift.Decodable {
+    case wifi, cellular, wiredEthernet, loopback
+    public init?(rawValue: Swift.String)
+    public typealias RawValue = Swift.String
+    public var rawValue: Swift.String {
+      get
+    }
+  }
+  public init(route: SwiftPythonNativeInterop.NativeNetworkPolicy.Route? = nil, allowExpensive: Swift.Bool = true, allowConstrained: Swift.Bool = true, allowPeer: @escaping @Sendable (Network.NWEndpoint) -> Swift.Bool = { _ in true }, clientIdentity: (@Sendable (SwiftPythonNativeInterop.NativeIORequest) throws -> Security.SecIdentity?)? = nil)
+}
+extension SwiftPythonRuntime.PythonProcessPool {
+  nonisolated public func evalResult<T>(_ code: Swift.String, bindings: [Swift.String : SwiftPythonRuntime.PyHandle] = [:], worker: Swift.Int? = nil, nativeIO: SwiftPythonNativeInterop.NativeIOScope, timeout: Swift.Double? = nil, telemetry: SwiftPythonRuntime.ProcessPoolTelemetryContext? = nil) async throws -> T where T : SwiftPythonRuntime.PythonConvertible
+  nonisolated public func invokeResult<T>(module: Swift.String, function: Swift.String, args: [SwiftPythonRuntime.RemotePythonValue] = [], kwargs: [Swift.String : SwiftPythonRuntime.RemotePythonValue] = [:], worker: Swift.Int? = nil, nativeIO: SwiftPythonNativeInterop.NativeIOScope, timeout: Swift.Double? = nil, telemetry: SwiftPythonRuntime.ProcessPoolTelemetryContext? = nil) async throws -> T where T : SwiftPythonRuntime.PythonConvertible
+  nonisolated public func methodResult<T>(handle target: some HandleConvertible, name: Swift.String, args: [SwiftPythonRuntime.RemotePythonValue] = [], kwargs: [Swift.String : SwiftPythonRuntime.RemotePythonValue] = [:], worker: Swift.Int? = nil, nativeIO: SwiftPythonNativeInterop.NativeIOScope, timeout: Swift.Double? = nil, telemetry: SwiftPythonRuntime.ProcessPoolTelemetryContext? = nil) async throws -> T where T : SwiftPythonRuntime.PythonConvertible
+}
+extension SwiftPythonNativeInterop.NativeBluetoothRestoration.Mode : Swift.Equatable {}
+extension SwiftPythonNativeInterop.NativeBluetoothRestoration.Mode : Swift.Hashable {}
+extension SwiftPythonNativeInterop.NativeIOCapability : Swift.Equatable {}
+extension SwiftPythonNativeInterop.NativeIOCapability : Swift.Hashable {}
+extension SwiftPythonNativeInterop.NativeIOCapability : Swift.RawRepresentable {}
+extension SwiftPythonNativeInterop.NativeIORequest.Action : Swift.Equatable {}
+extension SwiftPythonNativeInterop.NativeIORequest.Action : Swift.Hashable {}
+extension SwiftPythonNativeInterop.NativeIORequest.Action : Swift.RawRepresentable {}
+extension SwiftPythonNativeInterop.NativeIORequest.Selection : Swift.Equatable {}
+extension SwiftPythonNativeInterop.NativeIORequest.Selection : Swift.Hashable {}
+extension SwiftPythonNativeInterop.NativeIORequest.Selection : Swift.RawRepresentable {}
+extension SwiftPythonNativeInterop.NativeIOListenerRecovery.Mode : Swift.Equatable {}
+extension SwiftPythonNativeInterop.NativeIOListenerRecovery.Mode : Swift.Hashable {}
+extension SwiftPythonNativeInterop.NativeIOSupervisor.Phase : Swift.Equatable {}
+extension SwiftPythonNativeInterop.NativeIOSupervisor.Phase : Swift.Hashable {}
+extension SwiftPythonNativeInterop.NativeIOSupervisor.Phase : Swift.RawRepresentable {}
+extension SwiftPythonNativeInterop.NativeNetworkPolicy.Route : Swift.Equatable {}
+extension SwiftPythonNativeInterop.NativeNetworkPolicy.Route : Swift.Hashable {}
+extension SwiftPythonNativeInterop.NativeNetworkPolicy.Route : Swift.RawRepresentable {}

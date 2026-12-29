@@ -1,6 +1,6 @@
 // swift-interface-format-version: 1.0
 // swift-compiler-version: Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)
-// swift-module-flags: -target arm64-apple-ios26.0-simulator -enable-objc-interop -enable-library-evolution -language-mode 6 -O -enable-experimental-feature DebugDescriptionMacro -module-name SwiftPythonRuntime -package-name source
+// swift-module-flags: -target arm64-apple-ios26.0-simulator -enable-objc-interop -enable-library-evolution -language-mode 6 -O -enable-experimental-feature DebugDescriptionMacro -module-name SwiftPythonRuntime -package-name integrated
 // swift-module-flags-ignorable:  -formal-cxx-interoperability-mode=off -interface-compiler-version 6.4.4
 import CryptoKit
 import Darwin
@@ -1127,6 +1127,7 @@ final public class ProcessPoolDiagnostics : @unchecked Swift.Sendable {
     public let failure: SwiftPythonRuntime.ProcessPoolErrorClassification?
     public let capacity: SwiftPythonRuntime.ProcessPoolCapacityError?
     public let submission: SwiftPythonRuntime.ProcessPoolDiagnostics.Submission?
+    public let commandState: SwiftPythonRuntime.ProcessPoolCommandState?
     public let cancelled: Swift.Bool
     public let xpcErrorCode: Swift.Int?
   }
@@ -1141,6 +1142,37 @@ final public class ProcessPoolDiagnostics : @unchecked Swift.Sendable {
   public init(capacity: Swift.Int = 64)
   final public func snapshot() -> SwiftPythonRuntime.ProcessPoolDiagnostics.Snapshot
   @objc deinit
+}
+public enum ProcessPoolCommandState : Swift.String, Swift.Sendable {
+  case notSubmitted
+  case unconfirmed
+  case started
+  case replyReceived
+  public init?(rawValue: Swift.String)
+  public typealias RawValue = Swift.String
+  public var rawValue: Swift.String {
+    get
+  }
+}
+public struct ProcessPoolCommandFailure : Swift.Error, Foundation.CustomNSError, Swift.CustomStringConvertible, Swift.Sendable {
+  public let state: SwiftPythonRuntime.ProcessPoolCommandState
+  public let operationID: Foundation.UUID?
+  public let workerID: Swift.Int
+  public let lifetime: SwiftPythonRuntime.WorkerLifetimeToken?
+  public let commandError: any Swift.Error
+  public let recoveryError: (any Swift.Error)?
+  public static var errorDomain: Swift.String {
+    get
+  }
+  public var errorCode: Swift.Int {
+    get
+  }
+  public var description: Swift.String {
+    get
+  }
+  public var errorUserInfo: [Swift.String : Any] {
+    get
+  }
 }
 public struct WorkerLifetimeToken : Swift.Sendable, Swift.Hashable {
   public static func == (a: SwiftPythonRuntime.WorkerLifetimeToken, b: SwiftPythonRuntime.WorkerLifetimeToken) -> Swift.Bool
@@ -1431,6 +1463,7 @@ public struct ProcessPoolSchedulingOptions : Swift.Sendable {
 }
 public struct ProcessPoolSchedulingConfiguration : Swift.Sendable, Swift.Equatable {
   public var allowsDiscardingWorkerState: Swift.Bool
+  public var reportsCommandFailures: Swift.Bool
   public var maximumPendingRequests: Swift.Int
   public var maximumPendingBytes: Swift.Int
   public var maximumPendingRequestsPerGroup: Swift.Int
@@ -1567,6 +1600,12 @@ public struct ProcessPoolErrorDiagnostic : Swift.Sendable, Swift.Equatable {
     get
   }
   public var capacity: SwiftPythonRuntime.ProcessPoolCapacityError? {
+    get
+  }
+  public var commandState: SwiftPythonRuntime.ProcessPoolCommandState? {
+    get
+  }
+  public var recoveryCapacity: SwiftPythonRuntime.ProcessPoolCapacityError? {
     get
   }
   public init(classification: SwiftPythonRuntime.ProcessPoolErrorClassification, workerID: Swift.Int? = nil, message: Swift.String, pythonException: SwiftPythonRuntime.ProcessPoolPythonException? = nil, timeoutSeconds: Swift.Double? = nil, exitCode: Swift.Int32? = nil, noPythonTracebackCaptured: Swift.Bool = false)
@@ -4248,6 +4287,9 @@ extension SwiftPythonRuntime.ProcessPoolDiagnostics.Stage : Swift.RawRepresentab
 extension SwiftPythonRuntime.ProcessPoolDiagnostics.Submission : Swift.Equatable {}
 extension SwiftPythonRuntime.ProcessPoolDiagnostics.Submission : Swift.Hashable {}
 extension SwiftPythonRuntime.ProcessPoolDiagnostics.Submission : Swift.RawRepresentable {}
+extension SwiftPythonRuntime.ProcessPoolCommandState : Swift.Equatable {}
+extension SwiftPythonRuntime.ProcessPoolCommandState : Swift.Hashable {}
+extension SwiftPythonRuntime.ProcessPoolCommandState : Swift.RawRepresentable {}
 extension SwiftPythonRuntime.WorkerMemoryPolicy : Swift.Hashable {}
 extension SwiftPythonRuntime.WorkloadType : Swift.Equatable {}
 extension SwiftPythonRuntime.WorkloadType : Swift.Hashable {}
