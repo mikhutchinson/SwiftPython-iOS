@@ -23,6 +23,54 @@ before dispatch. After `job.wait()`, use `job.stats()` for GPU timing where
 available. A binding error identifies the kernel, binding, shape and grid
 when known.
 
+## Native worker usage
+
+Network and Bluetooth share eight asynchronous operations per invocation.
+Read `network.capabilities()["limits"]` or `bluetooth.capabilities()["limits"]`.
+Run each event reader in its own task. A running reader keeps its slot between
+events. Close it or finish the task to free the slot. If another operation
+raises a retryable `backpressure` error, wait for a slot before submitting
+that operation again. Leave the resource open. Never replay an entire
+partially sent stream based on one refused chunk. A refusal after one or
+more successful chunks reports `retryable=False` and `bytes_completed`
+for both `send_stream()` and `write_chunks()`.
+
+```python
+from swiftpython import network, bluetooth
+
+async def send(host, port, data):
+    async with network.open_connection(host, port, timeout=10) as peer:
+        await peer.send_stream(data)
+
+async def discover(device):
+    async with bluetooth.connect(device, timeout=15) as peer:
+        return await peer.services()
+```
+
+Both contexts wait for readiness. Bluetooth entry waits for capacity on
+the same link within its timeout. A timeout releases the pending link.
+You can also use
+`peer = await network.open_connection(host, port)` and call `peer.close()`
+when finished. A single send accepts at most 256 KiB. For streams,
+`send_stream()` uses 64 KiB chunks. A Bluetooth `servicesInvalidated` event
+requires reconnection for further GATT access. You can still disconnect.
+
+For long synchronous loops using Objective-C through ctypes, limit the
+lifetime of temporary objects explicitly.
+
+```python
+from swiftpython import autorelease_pool
+
+def collect(read_sample, save):
+    with autorelease_pool():
+        save(float(read_sample()))
+```
+
+Use a fresh block for each sample or batch. Keep the block on one thread.
+Do not suspend, yield or await inside it. Copy needed values before exit.
+Borrowed native pointers can become invalid on exit. The SDK never inserts
+periodic drains into a running command.
+
 ## Worker diagnostics
 
 A failed acquisition can throw `ProcessPoolCapacityError` with reason
@@ -147,6 +195,54 @@ refuses to initiate a Bluetooth prompt unless allowBluetoothPrompt is true.
 Exercise permission flows on physical devices. Background operation depends
 on app lifecycle and applicable bluetooth-central or bluetooth-peripheral
 background modes. A worker grant does not extend app execution time.
+
+## Optional foreground location and NFC
+
+Link SwiftPythonNativeInterop in the containing app. Keep sensor permissions
+and signing in that app. Create a fresh scope after the user requests a
+reading. For location, add `NSLocationWhenInUseUsageDescription` to the
+app's Info.plist with your purpose. Set `allowLocationPrompt` only if the
+app should ask for permission on the first request.
+
+```swift
+let broker = AppleNativeIOBroker(allowing: [])
+    .withForegroundSensors(allowing: [.location], allowLocationPrompt: true)
+let grant = try NativeIOScope(broker: broker, allowing: [.location], lifetime: 40)
+let accuracy: Double = try await pool.evalResult("""
+    import asyncio
+    from swiftpython import gps
+    asyncio.run(gps.location(timeout=30))["horizontal_accuracy"]
+    """, nativeIO: grant, timeout: 35)
+```
+
+Core Location chooses the positioning source. Check `latitude`, `longitude`,
+`horizontal_accuracy` in meters, `timestamp` in Unix seconds and
+`reduced_accuracy` before using a fix.
+
+For NFC, add `NFCReaderUsageDescription` and enable **Near Field Communication
+Tag Reading** on the app target under Signing & Capabilities with your own
+team and App ID. Declare `nfcEntitled: true` only for a provisioned host.
+The system still checks availability and signing. Use a supported physical
+iPhone.
+
+```swift
+let reader = AppleNativeIOBroker(allowing: [])
+    .withForegroundSensors(allowing: [.readNDEF], nfcEntitled: true)
+let scan = try NativeIOScope(broker: reader, allowing: [.readNDEF], lifetime: 70)
+let count: Int = try await pool.evalResult("""
+    import asyncio
+    from swiftpython import nfc
+    messages = asyncio.run(nfc.read_ndef(timeout=60))
+    sum(len(message) for message in messages)
+    """, nativeIO: scan, timeout: 65)
+```
+
+One scan reads one tag. Each message is a list of records with integer
+`tnf` and byte strings `type`, `identifier` and `payload`. A scan accepts
+up to 64 messages, 256 records and 256 KiB of combined record bytes.
+Treat tag contents as untrusted. Both sensors require an active app to
+start. Entering the background ends a pending read. The modules'
+`capabilities()` results describe host grants only.
 
 ## Run FirstWorker
 

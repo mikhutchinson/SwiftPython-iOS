@@ -1,24 +1,33 @@
 // swift-interface-format-version: 1.0
 // swift-compiler-version: Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)
-// swift-module-flags: -target arm64-apple-ios26.0-simulator -enable-objc-interop -enable-library-evolution -language-mode 6 -O -enable-experimental-feature DebugDescriptionMacro -module-name SwiftPythonNativeInterop -package-name integrated
+// swift-module-flags: -target arm64-apple-ios26.0-simulator -enable-objc-interop -enable-library-evolution -language-mode 6 -O -enable-experimental-feature DebugDescriptionMacro -module-name SwiftPythonNativeInterop -package-name source
 // swift-module-flags-ignorable:  -formal-cxx-interoperability-mode=off -interface-compiler-version 6.4.4
 import CoreBluetooth
+import CoreLocation
+import CoreNFC
 import Darwin
 import Foundation
 import Network
 import Security
 import Swift
 import SwiftPythonRuntime
+import UIKit
 import _Concurrency
+import _CoreNFC_UIKit
 import _StringProcessing
 import _SwiftConcurrencyShims
 import dnssd
+import os
 public struct NativeBluetoothPolicy : Swift.Sendable {
   public init(allowL2CAP: Swift.Bool = false, restoration: SwiftPythonNativeInterop.NativeBluetoothRestoration? = nil, allowCentral: @escaping @Sendable (Foundation.UUID) -> Swift.Bool = { _ in true })
 }
 public struct AppleNativeIOBroker : SwiftPythonNativeInterop.NativeIOBroker {
-  public let capabilities: Swift.Set<SwiftPythonNativeInterop.NativeIOCapability>
+  public var capabilities: Swift.Set<SwiftPythonNativeInterop.NativeIOCapability> {
+    get
+  }
   public init(allowing capabilities: Swift.Set<SwiftPythonNativeInterop.NativeIOCapability>, network: SwiftPythonNativeInterop.NativeNetworkPolicy = .init(), bluetooth: SwiftPythonNativeInterop.NativeBluetoothPolicy = .init(), allowLANListeners: Swift.Bool = false, allowBluetoothPrompt: Swift.Bool = false, multicastEntitled: Swift.Bool = false, authorize: @escaping @Sendable (SwiftPythonNativeInterop.NativeIORequest) -> Swift.Bool = { _ in true })
+  @available(iOSApplicationExtension, unavailable)
+  public func withForegroundSensors(allowing sensors: Swift.Set<SwiftPythonNativeInterop.NativeIOCapability>, allowLocationPrompt: Swift.Bool = false, nfcEntitled: Swift.Bool = false) -> SwiftPythonNativeInterop.AppleNativeIOBroker
   public func makeResource(for request: SwiftPythonNativeInterop.NativeIORequest, channel: SwiftPythonNativeInterop.NativeIOChannel) throws -> any SwiftPythonNativeInterop.NativeIOResource
 }
 public struct NativeBluetoothRestoration : Swift.Sendable {
@@ -39,6 +48,7 @@ public enum NativeIOCapability : Swift.String, Swift.Codable, Swift.CaseIterable
   case addresses, tls, ws, wss, quic
   case tcp, udp, listenTCP, listenUDP, multicast, broadcast
   case authorization, bluetoothState, scan, connectBLE, advertise
+  case location, readNDEF
   public init?(rawValue: Swift.String)
   public typealias AllCases = [SwiftPythonNativeInterop.NativeIOCapability]
   public typealias RawValue = Swift.String
