@@ -55,6 +55,39 @@ when finished. A single send accepts at most 256 KiB. For streams,
 `send_stream()` uses 64 KiB chunks. A Bluetooth `servicesInvalidated` event
 requires reconnection for further GATT access. You can still disconnect.
 
+### Receiving TCP and UDP data
+
+Check both `data` and `eof`. A clean TCP half-close can deliver final bytes.
+Later reads return empty data with `eof=True` and keep the write side available.
+Use `protocol="udp"` with numeric loopback addresses (`127.0.0.1` or `::1`)
+to exchange empty datagrams. Each returns `data=b""`, `complete=True` and
+`eof=False`. A larger datagram than the requested maximum is consumed and
+raises `datagramTooLarge`. These loopback flows use an interface-bound socket
+and emit ready without Network.framework path updates. Hostnames and external
+routes still use Network.framework. Empty datagrams on those paths may end
+further receives.
+
+**A receive timeout or task cancellation closes the connection handle.**
+An interrupted `listener.accept()` can resume on the same event loop.
+To check for idle time without cancelling a read, keep the original task.
+
+```python
+import asyncio
+
+async def read_with_heartbeat(peer):
+    read = asyncio.create_task(peer.receive(timeout=None))
+    try:
+        while not (await asyncio.wait({read}, timeout=10))[0]:
+            await peer.send(b"PING")
+        return await read
+    finally:
+        if not read.done():
+            read.cancel()
+            await asyncio.gather(read, return_exceptions=True)
+```
+
+Use this example only when your peer understands that heartbeat.
+
 For long synchronous loops using Objective-C through ctypes, limit the
 lifetime of temporary objects explicitly.
 
