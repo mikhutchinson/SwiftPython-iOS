@@ -14,6 +14,18 @@ compilation only for trusted code. For cooperating workers, pass
 Python. Release views and slices before submitting the buffer for GPU use.
 Mapped grants require shared storage. The default transfer mode copies.
 
+Use `makeScope(allowing:drainTimeout:)` to let the app wait for submitted
+GPU jobs at command exit. The timeout bounds that final wait. A previous
+command error takes priority. The original scope keeps strict completion
+checks. Always wait for a job before reading its output.
+
+To request both Metal and native I/O for a single worker call, link both
+interop products in the app and pass `metal: metalScope` and
+`nativeIO: nativeScope.commandGrant` together. Both grants must be fresh.
+The worker must advertise both capabilities and `metal.native.io.v1`.
+The combined invocation shares eight pending observer slots. Handle busy
+responses and close native readers when finished.
+
 For trusted source, a grid of 2,048 threads can use a 208,364-element
 buffer directly. Each ordinary binding needs at least one scalar per thread.
 Use an explicit binding such as `metal.read("float32", shape=(2,))` for
@@ -25,10 +37,13 @@ when known.
 
 ## Native worker usage
 
-Network and Bluetooth share eight asynchronous operations per invocation.
+Native I/O shares eight concurrent asynchronous slots per invocation and
+64 across a worker. These limits apply to outstanding operations and
+reserved reader slots. A long-running script can perform many more calls.
 Read `network.capabilities()["limits"]` or `bluetooth.capabilities()["limits"]`.
 Run each event reader in its own task. A running reader keeps its slot between
-events. Close it or finish the task to free the slot. If another operation
+events. A pending operation also counts until it completes. Close the
+resource when finished. If another operation
 raises a retryable `backpressure` error, wait for a slot before submitting
 that operation again. Leave the resource open. Never replay an entire
 partially sent stream based on one refused chunk. A refusal after one or
@@ -48,12 +63,54 @@ async def discover(device):
 ```
 
 Both contexts wait for readiness. Bluetooth entry waits for capacity on
-the same link within its timeout. A timeout releases the pending link.
+the same link within its timeout. An entry timeout releases the pending link.
 You can also use
 `peer = await network.open_connection(host, port)` and call `peer.close()`
 when finished. A single send accepts at most 256 KiB. For streams,
 `send_stream()` uses 64 KiB chunks. A Bluetooth `servicesInvalidated` event
 requires reconnection for further GATT access. You can still disconnect.
+
+### Polling Bluetooth notifications
+
+`bluetooth.capabilities()` is synchronous. Use `await bluetooth.authorization()`
+and `await bluetooth.state()` for native status. Group scan reports by
+`device`. Each discovery callback has its own `services` list and can include
+a different `name`. The advertised name takes priority over the peripheral name.
+
+`await peer.services()` returns UUID strings. `await peer.characteristics(service)`
+returns records with `uuid`, `notifying`, integer `properties` and decoded
+`property_names`. Test `item["properties"] & bluetooth.READ` or
+`"read" in item["property_names"]`. Write flags include `WRITE` and
+`WRITE_WITHOUT_RESPONSE`. `await peer.read(service, uuid)` returns bytes.
+Unsubscribe before reading the same characteristic.
+
+```python
+async def sample(device, service, uuid):
+    async with bluetooth.connect(device, timeout=15) as peer:
+        await peer.services([service])
+        item, = await peer.characteristics(service, [uuid])
+        if not item["properties"] & (bluetooth.NOTIFY | bluetooth.INDICATE):
+            raise ValueError("Characteristic cannot notify")
+        await peer.subscribe(service, uuid)
+        for _ in range(10):
+            try:
+                event = await peer.next(timeout=2)
+            except TimeoutError:
+                continue
+            if event["event"] == "servicesInvalidated":
+                raise RuntimeError("Reconnect before discovery")
+            if event["event"] == "notification" and event["characteristic"] == uuid:
+                return event["data"]
+        return None
+```
+
+An idle peripheral `next(timeout=...)` preserves one pending event wait
+and the subscription. Poll again on the same event loop. Only one reader
+may wait at a time. Cancelling the task, including through an outer
+`asyncio.wait_for`, closes the handle during a pending read. A scan timeout
+or a timeout during a GATT operation still closes that resource. Stop on
+`ResourceClosedError` or a terminal native error. Retrying a closed handle
+can spin without yielding. `peer.closed` describes local closure only.
 
 ### Receiving TCP and UDP data
 
@@ -132,13 +189,27 @@ The default preserves the earlier direct worker error in that case.
 This setting does not change callback, stream, cancellation or explicit
 forced replacement errors.
 
+Separately enable `configuration.scheduling.reportsPythonReplyFailures`
+to distinguish a Python exception reply from worker loss. Catch
+`ProcessPoolPythonReplyFailure` for ordinary eval, invoke and method
+calls. Its `state` is `.replyReceived`. The `commandError` case
+`.pythonException(type:message:traceback:workerID:)` preserves the Python
+details. Redact private values before displaying or logging them. No
+worker replacement is implied. By default, Python exceptions still
+throw `PythonWorkerError` directly.
+
 ```swift
 var configuration = ProcessPoolConfiguration()
 configuration.scheduling.reportsCommandFailures = true
+configuration.scheduling.reportsPythonReplyFailures = true
 let pool = try await PythonProcessPool(workers: 1, configuration: configuration)
 do {
     let value: Int = try await pool.evalResult("6 * 7")
     print(value)
+} catch let failure as ProcessPoolPythonReplyFailure {
+    if case let .pythonException(type, _, _, workerID) = failure.commandError {
+        print(workerID, type, failure.state)
+    }
 } catch {
     let report = ProcessPoolErrorDiagnostic.from(error)
     switch report.commandState {
@@ -250,7 +321,97 @@ let accuracy: Double = try await pool.evalResult("""
 
 Core Location chooses the positioning source. Check `latitude`, `longitude`,
 `horizontal_accuracy` in meters, `timestamp` in Unix seconds and
-`reduced_accuracy` before using a fix.
+`reduced_accuracy` before using a fix. The single reading waits for a valid
+fix acquired after updates start. Coordinates may repeat with a new timestamp.
+The fix includes `speed` and `speed_accuracy` in m/s, `course` and
+`course_accuracy` in degrees, and `altitude` and `vertical_accuracy` in
+meters. An unavailable measurement is `None`. Negative altitude is valid.
+
+### Foreground location and motion streams
+
+For continuous readings, pass the explicit `allowMotionPrompt` argument
+even for a location-only stream (use `false` in that case). The overload
+without that argument only grants single location and NDEF reads. Include
+`NSMotionUsageDescription` in the app for motion or barometer data.
+The prompt flag permits the initial request on undetermined barometer
+authorization and on systems exposing motion manager authorization.
+Grant only the resources requested by the person using the app.
+
+```swift
+let sensors: Set<NativeIOCapability> = [.locationUpdates, .motion]
+let source = AppleNativeIOBroker(allowing: []).withForegroundSensors(
+    allowing: sensors, allowLocationPrompt: true, allowMotionPrompt: true)
+let scope = try NativeIOScope(broker: source, allowing: sensors, lifetime: 50)
+let acquisitionGap: Double = try await pool.evalResult("""
+    import asyncio
+    from swiftpython import gps, motion
+    async def read():
+        async with gps.updates() as fixes, motion.updates(hz=20) as samples:
+            async def consume_motion():
+                async for sample in samples:
+                    if fix_ready.is_set():
+                        return sample
+            fix_ready = asyncio.Event()
+            async with asyncio.timeout(40), asyncio.TaskGroup() as tasks:
+                reader = tasks.create_task(consume_motion())
+                fix = await fixes.next(timeout=30)
+                fix_ready.set()
+            return reader.result()['monotonic_timestamp'] - fix['monotonic_timestamp']
+    asyncio.run(read())
+    """, nativeIO: scope, timeout: 45)
+```
+
+Use `async for` on the same stream for repeated readings. `gps.updates()`
+requires `.locationUpdates` and returns the same fields as `gps.location()`.
+Only newer timestamps are delivered. For concurrent streams use one
+reader task per stream and consume samples promptly. The resource queue
+holds at most 64 events and shares a 2 MiB budget with the scope. Overflow
+ends the producer and reports `eventOverflow` after queued events. As with
+Bluetooth peripherals, an idle `next(timeout=...)` keeps one pending wait.
+Close each stream on exit. Use foreground command scopes only.
+
+The example returns the difference in acquisition time in seconds. Each
+sample keeps its native `timestamp` and identifies the clock in
+`timestamp_clock` (`unix` for location, `uptime` for motion and pressure).
+Compare `monotonic_timestamp` across streams. It uses the same uptime
+seconds as `time.monotonic()`. The host pairs wall time and uptime on
+each location callback to estimate fix time. Uptime excludes sleep. A
+clock change or sleep while a fix is in flight can affect the estimate.
+`received_monotonic` is the host callback time. Several fixes may share it.
+
+Each lease numbers accepted samples in `sequence` starting at 1.
+`filtered` counts skipped inputs. To diagnose a gap, check
+`await stream.stats()` before closing the stream. Compare `queued_events`,
+`peak_queued_events`, `delivered_events`, `dropped_events` and `terminal`
+with `stats["sensor"]`. That dictionary counts callbacks, accepted samples,
+cached, nonincreasing and invalid fixes, temporary `location_unknown`
+errors and pauses. `last_callback_age` and `last_accepted_age` are seconds
+since the respective host callbacks or `None` before the first one.
+`max_clock_shift` is the largest change in the wall-to-uptime offset
+between callbacks, in seconds. A delivery gap alone cannot prove a dropped
+sample. Core Location chooses the cadence. Missing speed can occur while
+moving. Serialize stats requests when several polls remain outstanding
+so they fit the eight concurrent slots.
+
+On background entry call `scope.cancel()` to revoke the whole command.
+Stop forwarding side effects such as live output when `scope.isRevoked`
+is true. A revoked scope suppresses late results and Python exception
+details. `NativeIOError` with reason `cancelled` carries `commandState`
+when known. Even `replyReceived` gives no permission to replay the command.
+
+| Python call | Host grant | Reading |
+| --- | --- | --- |
+| `motion.updates(hz=20)` | `.motion` | `user_acceleration` and `gravity` in g, `rotation_rate` in rad/s, each with x/y/z. `attitude` has pitch/roll/yaw in radians. |
+| `motion.accelerometer(hz=20)` | `.motion` | Raw x/y/z in g |
+| `motion.gyroscope(hz=20)` | `.motion` | Raw x/y/z in rad/s |
+| `motion.barometer()` | `.barometer` | `pressure` in kPa and `relative_altitude` in meters |
+
+Motion timestamps are monotonic seconds since boot. GPS timestamps use
+Unix time. Request an integer rate from 1 through 100 Hz where supported.
+Measure actual intervals from timestamps. Check the individual grants
+in `motion.capabilities()["grants"]`. Handle unavailable sensors explicitly.
+
+### Reading NFC tags
 
 For NFC, add `NFCReaderUsageDescription` and enable **Near Field Communication
 Tag Reading** on the app target under Signing & Capabilities with your own
@@ -273,8 +434,8 @@ let count: Int = try await pool.evalResult("""
 One scan reads one tag. Each message is a list of records with integer
 `tnf` and byte strings `type`, `identifier` and `payload`. A scan accepts
 up to 64 messages, 256 records and 256 KiB of combined record bytes.
-Treat tag contents as untrusted. Both sensors require an active app to
-start. Entering the background ends a pending read. The modules'
+Treat tag contents as untrusted. All foreground sensors require an active
+app to start. Entering the background stops producers and pending reads. The modules'
 `capabilities()` results describe host grants only.
 
 ## Run FirstWorker
@@ -400,6 +561,10 @@ metadata and import discovery. The SDK does not intercept shell strings or
 calls to a separately bundled pip.
 
 The SDK uses the embedded interpreter's pip to resolve and download wheels.
+When app bytecode is enabled, the embed phase also prepares a compressed
+import archive for that exact pip wheel. The worker selects the signed
+archive only during a pip command. The original wheel remains intact and
+provides the source-only path when bytecode is off.
 Use trusted indexes or local wheels. The supported subset includes
 `--version`, `install`, `--quiet`, `--user`, `--upgrade`, `--pre`, `--no-deps`,
 `--no-index`, `--find-links` and `--index-url`. Prefer pinned requirements for
@@ -492,8 +657,10 @@ reproducible CI, set these Xcode build settings on the app target.
 
 Copy any extra packages before this phase. Only include immutable Python
 resource trees with no symlinks. An explicit root requires a compiler.
-The compiler regenerates unchecked-hash caches from source for this signed
-bundle. Keep these caches out of writable locations. Clean the app build
+For ordinary resource trees the compiler regenerates unchecked-hash caches.
+The separate pip archive contains the original resources and checked-hash
+bytecode. It adds about 4 MiB to this app build. Leave both kinds of caches
+in the signed bundle and out of writable locations. Clean the app build
 when removing a package or changing its cache policy. Measure startup, peak
 memory and installed size with your own dependency set.
 
@@ -502,11 +669,29 @@ memory and installed size with your own dependency set.
 Preview 4 adds `ProcessPoolConfiguration.memoryPolicy`. New pools use
 `.automatic`. A physical iOS worker with positive headroom below 64 MiB
 at startup keeps up to 4 MiB of live Python object arenas in ordinary
-memory first. Further arenas can use up to 64 MiB of temporary storage per
+memory first. Further arenas and eligible large CPython buffers share up to 512 MiB of temporary storage per
 worker. Each file is unlinked and preallocated before mapping. SwiftPython
 checks for space to leave 512 MiB free before each mapping. Insufficient
 space, an unavailable directory or the mapping cap can return allocations
 to RAM. Plan for concurrent workers, additional I/O and allocation failures.
+
+The automatic worker also backs ordinary writable and read-only anonymous
+`mmap.mmap(-1, length)` calls from 16 KiB in the same mapping budget.
+The native mapping owns its exported buffers. Releasing the last view
+allows `close()` to return the reservation. A backing refusal raises
+`MemoryError`. Read-only mappings still reject writes. Reading anonymous
+pages can consume private memory on some systems. Descriptor-backed and
+special-protection mappings keep their native behavior. No agent flag is needed.
+
+With this policy, the standard `sqlite3.connect(":memory:")` constructor
+uses a private SQLite temporary database. It can write pages to local
+storage and has SQLite temporary-file journal semantics. It closes with
+the connection. A 512 KiB cache target, early spill and a 512 MiB initial
+page limit apply per database. SQLite can report a full database or I/O
+error. These settings are independent of the mapping budget and can be
+changed by SQL. Named files, URI memory databases, custom factories and
+direct Connection construction retain their usual behavior. Use
+`.memoryOnly` for workloads that require an in-memory database.
 
 **Upgrading from Preview 3** can put Python object contents on local storage.
 Set the policy before creating the pool if this is unsuitable.
@@ -517,8 +702,9 @@ config.memoryPolicy = .memoryOnly
 let pool = try await PythonProcessPool(workers: 2, configuration: config, blasThreads: 1)
 ```
 
-In package pools, workers with file-backed arenas also use that same budget
-for eligible large CPython allocations, including compiler scratch space.
+Automatic storage covers ordinary pools too, including large bytearrays
+and compiler scratch space. A large allocation can raise MemoryError when
+backing fails and falling back would consume the worker's remaining margin.
 Memory-only workers keep the original allocators. Native libraries, Python
 file operations and the host interpreter remain independent. Higher
 headroom, missing readings and the simulator leave normal allocation in

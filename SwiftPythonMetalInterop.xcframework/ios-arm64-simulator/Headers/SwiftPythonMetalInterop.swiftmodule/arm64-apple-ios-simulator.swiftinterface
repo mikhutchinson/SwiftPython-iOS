@@ -1,6 +1,6 @@
 // swift-interface-format-version: 1.0
 // swift-compiler-version: Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)
-// swift-module-flags: -target arm64-apple-ios26.0-simulator -enable-objc-interop -enable-library-evolution -language-mode 6 -O -enable-experimental-feature DebugDescriptionMacro -module-name SwiftPythonMetalInterop -package-name source
+// swift-module-flags: -target arm64-apple-ios26.0-simulator -enable-objc-interop -enable-library-evolution -language-mode 6 -O -enable-experimental-feature DebugDescriptionMacro -module-name SwiftPythonMetalInterop -package-name producer
 // swift-module-flags-ignorable:  -formal-cxx-interoperability-mode=off -interface-compiler-version 6.4.4
 import Darwin
 import Foundation
@@ -93,6 +93,7 @@ public enum MetalSourcePolicy : Swift.Sendable {
 final public class MetalComputeService : @unchecked Swift.Sendable {
   public init(device: any Metal.MTLDevice, eligibility: SwiftPythonMetalInterop.MetalComputeEligibility, catalog: SwiftPythonMetalInterop.MetalKernelCatalog? = nil, sourcePolicy: SwiftPythonMetalInterop.MetalSourcePolicy = .disabled, limits: SwiftPythonMetalInterop.MetalComputeLimits = .standard) throws
   final public func makeScope(allowing permissions: Swift.Set<SwiftPythonMetalInterop.MetalComputePermission>, limits: SwiftPythonMetalInterop.MetalComputeLimits? = nil, transfer: SwiftPythonMetalInterop.MetalComputeTransfer = .copy) throws -> SwiftPythonMetalInterop.MetalComputeScope
+  final public func makeScope(allowing permissions: Swift.Set<SwiftPythonMetalInterop.MetalComputePermission>, limits: SwiftPythonMetalInterop.MetalComputeLimits? = nil, transfer: SwiftPythonMetalInterop.MetalComputeTransfer = .copy, drainTimeout: Swift.Duration) throws -> SwiftPythonMetalInterop.MetalComputeScope
   final public func revoke()
   @objc deinit
 }
@@ -181,6 +182,11 @@ public struct MetalComputeSnapshot : Swift.Sendable {
   final public func cancel()
   final public func drain(until deadline: _Concurrency.ContinuousClock.Instant) async -> SwiftPythonMetalInterop.MetalComputeSnapshot
   @objc deinit
+}
+extension SwiftPythonRuntime.PythonProcessPool {
+  nonisolated public func evalResult<T>(_ code: Swift.String, bindings: [Swift.String : SwiftPythonRuntime.PyHandle] = [:], worker: Swift.Int? = nil, metal: SwiftPythonMetalInterop.MetalComputeScope, nativeIO: SwiftPythonRuntime.NativeIOCommandGrant, timeout: Swift.Double? = nil, telemetry: SwiftPythonRuntime.ProcessPoolTelemetryContext? = nil) async throws -> T where T : SwiftPythonRuntime.PythonConvertible
+  nonisolated public func invokeResult<T>(module: Swift.String, function: Swift.String, args: [SwiftPythonRuntime.RemotePythonValue] = [], kwargs: [Swift.String : SwiftPythonRuntime.RemotePythonValue] = [:], worker: Swift.Int? = nil, metal: SwiftPythonMetalInterop.MetalComputeScope, nativeIO: SwiftPythonRuntime.NativeIOCommandGrant, timeout: Swift.Double? = nil, telemetry: SwiftPythonRuntime.ProcessPoolTelemetryContext? = nil) async throws -> T where T : SwiftPythonRuntime.PythonConvertible
+  nonisolated public func methodResult<T>(handle target: some HandleConvertible, name: Swift.String, args: [SwiftPythonRuntime.RemotePythonValue] = [], kwargs: [Swift.String : SwiftPythonRuntime.RemotePythonValue] = [:], worker: Swift.Int? = nil, metal: SwiftPythonMetalInterop.MetalComputeScope, nativeIO: SwiftPythonRuntime.NativeIOCommandGrant, timeout: Swift.Double? = nil, telemetry: SwiftPythonRuntime.ProcessPoolTelemetryContext? = nil) async throws -> T where T : SwiftPythonRuntime.PythonConvertible
 }
 extension SwiftPythonRuntime.PythonProcessPool {
   nonisolated public func evalResult<T>(_ code: Swift.String, bindings: [Swift.String : SwiftPythonRuntime.PyHandle] = [:], metal: SwiftPythonMetalInterop.MetalComputeScope, timeout: Swift.Double? = nil, telemetry: SwiftPythonRuntime.ProcessPoolTelemetryContext? = nil) async throws -> T where T : SwiftPythonRuntime.PythonConvertible

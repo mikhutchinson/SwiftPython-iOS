@@ -1,9 +1,10 @@
 // swift-interface-format-version: 1.0
 // swift-compiler-version: Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)
-// swift-module-flags: -target arm64-apple-ios26.0 -enable-objc-interop -enable-library-evolution -language-mode 6 -O -enable-experimental-feature DebugDescriptionMacro -module-name SwiftPythonNativeInterop -package-name source
+// swift-module-flags: -target arm64-apple-ios26.0 -enable-objc-interop -enable-library-evolution -language-mode 6 -O -enable-experimental-feature DebugDescriptionMacro -module-name SwiftPythonNativeInterop -package-name producer
 // swift-module-flags-ignorable:  -formal-cxx-interoperability-mode=off -interface-compiler-version 6.4.4
 import CoreBluetooth
 import CoreLocation
+import CoreMotion
 import CoreNFC
 import Darwin
 import Foundation
@@ -28,6 +29,8 @@ public struct AppleNativeIOBroker : SwiftPythonNativeInterop.NativeIOBroker {
   public init(allowing capabilities: Swift.Set<SwiftPythonNativeInterop.NativeIOCapability>, network: SwiftPythonNativeInterop.NativeNetworkPolicy = .init(), bluetooth: SwiftPythonNativeInterop.NativeBluetoothPolicy = .init(), allowLANListeners: Swift.Bool = false, allowBluetoothPrompt: Swift.Bool = false, multicastEntitled: Swift.Bool = false, authorize: @escaping @Sendable (SwiftPythonNativeInterop.NativeIORequest) -> Swift.Bool = { _ in true })
   @available(iOSApplicationExtension, unavailable)
   public func withForegroundSensors(allowing sensors: Swift.Set<SwiftPythonNativeInterop.NativeIOCapability>, allowLocationPrompt: Swift.Bool = false, nfcEntitled: Swift.Bool = false) -> SwiftPythonNativeInterop.AppleNativeIOBroker
+  @available(iOSApplicationExtension, unavailable)
+  public func withForegroundSensors(allowing sensors: Swift.Set<SwiftPythonNativeInterop.NativeIOCapability>, allowLocationPrompt: Swift.Bool = false, nfcEntitled: Swift.Bool = false, allowMotionPrompt: Swift.Bool) -> SwiftPythonNativeInterop.AppleNativeIOBroker
   public func makeResource(for request: SwiftPythonNativeInterop.NativeIORequest, channel: SwiftPythonNativeInterop.NativeIOChannel) throws -> any SwiftPythonNativeInterop.NativeIOResource
 }
 public struct NativeBluetoothRestoration : Swift.Sendable {
@@ -49,6 +52,7 @@ public enum NativeIOCapability : Swift.String, Swift.Codable, Swift.CaseIterable
   case tcp, udp, listenTCP, listenUDP, multicast, broadcast
   case authorization, bluetoothState, scan, connectBLE, advertise
   case location, readNDEF
+  case locationUpdates, motion, barometer
   public init?(rawValue: Swift.String)
   public typealias AllCases = [SwiftPythonNativeInterop.NativeIOCapability]
   public typealias RawValue = Swift.String
@@ -111,6 +115,8 @@ public struct NativeIORequest : Swift.Decodable, Swift.Sendable {
   public let central: Foundation.UUID?
   public let psm: Swift.UInt16?
   public let publishChannel: Swift.Bool?
+  public let motionSensor: Swift.String?
+  public let motionHz: Swift.Int?
   public struct Attribute : Swift.Decodable, Swift.Sendable {
     public let service: Swift.String
     public let characteristic: Swift.String
@@ -132,6 +138,9 @@ public struct NativeIOError : Swift.Error, Swift.Sendable {
   public let message: Swift.String
   public let domain: Swift.String?
   public let code: Swift.Int?
+  public var commandState: SwiftPythonRuntime.ProcessPoolCommandState? {
+    get
+  }
   public init(_ reason: Swift.String, message: Swift.String = "", domain: Swift.String? = nil, code: Swift.Int? = nil)
   public init(native error: any Swift.Error)
 }
@@ -172,6 +181,11 @@ extension SwiftPythonNativeInterop.NativeIOResource {
   final public func accept(_ make: (SwiftPythonNativeInterop.NativeIOChannel) throws -> any SwiftPythonNativeInterop.NativeIOResource) throws
   @objc deinit
 }
+extension SwiftPythonNativeInterop.NativeIOScope {
+  final public var commandGrant: SwiftPythonRuntime.NativeIOCommandGrant {
+    get
+  }
+}
 public struct NativeIOListenerRecovery : Swift.Sendable {
   public static let supportedCapabilities: Swift.Set<SwiftPythonNativeInterop.NativeIOCapability>
   public enum Mode : Swift.Sendable {
@@ -188,6 +202,9 @@ final public class NativeIOScope : @unchecked Swift.Sendable {
   public init(broker: any SwiftPythonNativeInterop.NativeIOBroker, allowing capabilities: Swift.Set<SwiftPythonNativeInterop.NativeIOCapability>, byteBudget: Swift.Int = .max, lifetime: Foundation.TimeInterval? = nil, authorize: @escaping @Sendable (SwiftPythonNativeInterop.NativeIOCapability, SwiftPythonNativeInterop.NativeIORequest) -> Swift.Bool = { _, _ in true }) throws
   final public func revoke(resource id: Foundation.UUID)
   final public func resourceIDs() async -> Swift.Set<Foundation.UUID>
+  final public var isRevoked: Swift.Bool {
+    get
+  }
   final public func cancel()
   @objc deinit
 }
