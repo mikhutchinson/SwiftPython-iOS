@@ -366,9 +366,10 @@ requires `.locationUpdates` and returns the same fields as `gps.location()`.
 Only newer timestamps are delivered. For concurrent streams use one
 reader task per stream and consume samples promptly. The resource queue
 holds at most 64 events and shares a 2 MiB budget with the scope. Overflow
-ends the producer and reports `eventOverflow` after queued events. As with
-Bluetooth peripherals, an idle `next(timeout=...)` keeps one pending wait.
-Close each stream on exit. Use foreground command scopes only.
+ends the producer and reports `eventOverflow` after queued events. An idle
+`next(timeout=...)` raises `TimeoutError` and leaves the sensor open.
+Poll again on the same loop. At most one wait remains outstanding.
+Cancelling the read closes the resource. Close each stream on exit.
 
 The example returns the difference in acquisition time in seconds. Each
 sample keeps its native `timestamp` and identifies the clock in
@@ -393,7 +394,8 @@ sample. Core Location chooses the cadence. Missing speed can occur while
 moving. Serialize stats requests when several polls remain outstanding
 so they fit the eight concurrent slots.
 
-On background entry call `scope.cancel()` to revoke the whole command.
+To revoke the whole command on background entry, call `scope.cancel()`.
+Omit that call when the command should continue.
 Stop forwarding side effects such as live output when `scope.isRevoked`
 is true. A revoked scope suppresses late results and Python exception
 details. `NativeIOError` with reason `cancelled` carries `commandState`
@@ -410,6 +412,64 @@ Motion timestamps are monotonic seconds since boot. GPS timestamps use
 Unix time. Request an integer rate from 1 through 100 Hz where supported.
 Measure actual intervals from timestamps. Check the individual grants
 in `motion.capabilities()["grants"]`. Handle unavailable sensors explicitly.
+
+### Choosing a sensor lifetime
+
+The host chooses the lifetime. Both `withForegroundSensors` overloads
+use `.foregroundOnly`. This requires an active start and stops sensor
+producers and reads on background entry with `foregroundRequired`.
+Other grants in the same command remain available.
+
+```swift
+let broker = AppleNativeIOBroker(allowing: [.path]).withSensors(
+    allowing: [.barometer], lifetime: .whileAuthorized, allowMotionPrompt: false)
+let grant = try NativeIOScope(broker: broker, allowing: [.barometer, .path])
+```
+
+With `.whileAuthorized`, previously authorized sensors can start and
+continue across app transitions when the system permits. Permission UI
+and starting an NFC scan require an active app. For location, this policy
+requests [background delivery](https://developer.apple.com/documentation/corelocation/cllocationmanager/allowsbackgroundlocationupdates)
+only if the app declares `location` in `UIBackgroundModes`.
+Neither policy extends execution time. Callbacks may pause. The system
+can suspend or end the process. Denial, hardware errors, scope expiry,
+revocation and command end still apply. The optional `NativeIOScope`
+lifetime is a separate time limit in seconds and defaults to no time limit.
+
+```python
+from swiftpython import motion
+
+async def read_pressure():
+    async with motion.barometer() as stream:
+        sample = await stream.fresh(max_idle=5)
+        return sample["pressure"], sample["monotonic_timestamp"]
+```
+
+`fresh` skips readings older than `max_idle` uptime seconds and waits up
+to that interval for one fresh reading. Use `next()` when every sample
+matters. For a live display, `restart=True` also checks stats on timeout.
+If the producer has no recent callback, no queued events and no terminal
+state, it can reopen once under the same grant and wait one more interval.
+Reopening resets sequence and counters and may lose a racing event.
+Authorization is checked again. Only the host can issue a new scope.
+
+Timed motion, barometer and location stream reads have a host deadline.
+The host can complete the wait while the Python event loop is blocked.
+Python observes the outcome when the loop runs again. Inspect
+`poll_timeouts`, `poll_pending` and `last_poll_started`, `last_poll_deadline`,
+`last_poll_finished` in `await stream.stats()`. The times are host uptime
+seconds or `None` if absent. Compare them with `time.monotonic()` at return.
+The host count excludes Python timeouts that win before host completion.
+Stop on `ScopeRevokedError` (reason `cancelled`) or a terminal sensor error.
+
+A bare Python thread has no command grant. `NoScopeContextError` keeps
+the legacy `unavailable` reason and names the missing binding. Capture
+`context = motion.scope_context()` on the running command loop. A helper
+thread can call `context.submit(read_pressure).result(timeout=10)` while
+that loop continues running. Submit an async function and its arguments.
+Never block the owning loop waiting for the helper. The context cannot
+be reused by a later command. Copying Python context variables alone does
+not transfer a native grant.
 
 ### Reading NFC tags
 
@@ -434,8 +494,7 @@ let count: Int = try await pool.evalResult("""
 One scan reads one tag. Each message is a list of records with integer
 `tnf` and byte strings `type`, `identifier` and `payload`. A scan accepts
 up to 64 messages, 256 records and 256 KiB of combined record bytes.
-Treat tag contents as untrusted. All foreground sensors require an active
-app to start. Entering the background stops producers and pending reads. The modules'
+Treat tag contents as untrusted. The modules'
 `capabilities()` results describe host grants only.
 
 ## Run FirstWorker

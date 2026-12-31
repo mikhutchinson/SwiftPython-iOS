@@ -31,7 +31,18 @@ public struct AppleNativeIOBroker : SwiftPythonNativeInterop.NativeIOBroker {
   public func withForegroundSensors(allowing sensors: Swift.Set<SwiftPythonNativeInterop.NativeIOCapability>, allowLocationPrompt: Swift.Bool = false, nfcEntitled: Swift.Bool = false) -> SwiftPythonNativeInterop.AppleNativeIOBroker
   @available(iOSApplicationExtension, unavailable)
   public func withForegroundSensors(allowing sensors: Swift.Set<SwiftPythonNativeInterop.NativeIOCapability>, allowLocationPrompt: Swift.Bool = false, nfcEntitled: Swift.Bool = false, allowMotionPrompt: Swift.Bool) -> SwiftPythonNativeInterop.AppleNativeIOBroker
+  @available(iOSApplicationExtension, unavailable)
+  public func withSensors(allowing sensors: Swift.Set<SwiftPythonNativeInterop.NativeIOCapability>, lifetime: SwiftPythonNativeInterop.NativeIOSensorLifetime, allowLocationPrompt: Swift.Bool = false, nfcEntitled: Swift.Bool = false, allowMotionPrompt: Swift.Bool) -> SwiftPythonNativeInterop.AppleNativeIOBroker
   public func makeResource(for request: SwiftPythonNativeInterop.NativeIORequest, channel: SwiftPythonNativeInterop.NativeIOChannel) throws -> any SwiftPythonNativeInterop.NativeIOResource
+}
+public enum NativeIOSensorLifetime : Swift.Sendable {
+  case foregroundOnly
+  case whileAuthorized
+  public static func == (a: SwiftPythonNativeInterop.NativeIOSensorLifetime, b: SwiftPythonNativeInterop.NativeIOSensorLifetime) -> Swift.Bool
+  public func hash(into hasher: inout Swift.Hasher)
+  public var hashValue: Swift.Int {
+    get
+  }
 }
 public struct NativeBluetoothRestoration : Swift.Sendable {
   public enum Mode : Swift.Sendable {
@@ -296,6 +307,8 @@ extension SwiftPythonRuntime.PythonProcessPool {
   nonisolated public func invokeResult<T>(module: Swift.String, function: Swift.String, args: [SwiftPythonRuntime.RemotePythonValue] = [], kwargs: [Swift.String : SwiftPythonRuntime.RemotePythonValue] = [:], worker: Swift.Int? = nil, nativeIO: SwiftPythonNativeInterop.NativeIOScope, timeout: Swift.Double? = nil, telemetry: SwiftPythonRuntime.ProcessPoolTelemetryContext? = nil) async throws -> T where T : SwiftPythonRuntime.PythonConvertible
   nonisolated public func methodResult<T>(handle target: some HandleConvertible, name: Swift.String, args: [SwiftPythonRuntime.RemotePythonValue] = [], kwargs: [Swift.String : SwiftPythonRuntime.RemotePythonValue] = [:], worker: Swift.Int? = nil, nativeIO: SwiftPythonNativeInterop.NativeIOScope, timeout: Swift.Double? = nil, telemetry: SwiftPythonRuntime.ProcessPoolTelemetryContext? = nil) async throws -> T where T : SwiftPythonRuntime.PythonConvertible
 }
+extension SwiftPythonNativeInterop.NativeIOSensorLifetime : Swift.Equatable {}
+extension SwiftPythonNativeInterop.NativeIOSensorLifetime : Swift.Hashable {}
 extension SwiftPythonNativeInterop.NativeBluetoothRestoration.Mode : Swift.Equatable {}
 extension SwiftPythonNativeInterop.NativeBluetoothRestoration.Mode : Swift.Hashable {}
 extension SwiftPythonNativeInterop.NativeIOCapability : Swift.Equatable {}
